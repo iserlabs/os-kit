@@ -15,7 +15,7 @@ Nothing here is adopted by a Desk yet. A Desk moves onto the kit only on Jake's 
 | Shell | Left menu with the platform's screens, house drop-down, Search or jump (/ or Command K), Feedback on every screen, footer with the person, Sign out and version. On a tablet or phone the menu becomes a top bar and a sheet. | `OsShell` |
 | List and record | The open record beside the list; "3 of 9" with up and down arrows and j/k keys; the address holds the open record (`?record=`); the list keeps its scroll, search and filters; on a phone the record opens over the list and Back closes it. | `ListAndRecord` |
 | States | Loading, empty, error, read only, not allowed and "someone else saved first": each a card with exactly one next step (the type requires the step). | `StateCard` |
-| Undo strip | Six seconds for deletes, moves and anything that waits; it pauses while the pointer or focus is on it. | `useUndoHost`, built into the shell |
+| Undo strip | Six seconds for deletes, moves, text saves and anything that waits. Each change keeps its own six seconds; the strip pauses while the pointer or focus is on it. If the change fails when it runs, it comes back and the strip says it did not go through. Closing the tab while one waits asks first. | `useUndoHost`, built into the shell |
 | Autosave | Saves 0.8 s after typing stops, against the version the screen last saw; a stale save is refused by the store and shown, with theirs showing and yours kept (the Bodhicitta planner pattern). | `AutosaveField`, `createVersionedStore`, `createKnownVersions` |
 | Approval queue | Every send and every payment waits for a tap, any size. The deliver function goes in and only `request()` comes out; it runs from one place, an approver's Yes, after six seconds of Undo. No threshold option exists. | `createApprovalQueue`, `QueueScreen` |
 | Knowledge | Every feature has a plain-words page; the Knowledge screen lists them all; each record carries its screen's page. | `KnowledgeScreen`, `KnowledgeNote`, `knowledgeProblems` |
@@ -54,7 +54,7 @@ expectNoDirectOutwardCalls({ root: "src", senders: [/resend\.emails\.send/, /str
 ```json
 {
   "kit": "0.1.0",
-  "platform": { "name": "Bodhicitta OS", "short": "Bodhicitta" },
+  "platform": { "name": "Bodhicitta OS", "short": "Bodhicitta", "timeZone": "America/New_York" },
   "preset": "sangha",
   "look": { "colors": { "accent": "#6e2a28", "onAccent": "#fffdf8" } },
   "needs": {
@@ -64,6 +64,8 @@ expectNoDirectOutwardCalls({ root: "src", senders: [/resend\.emails\.send/, /str
   }
 }
 ```
+
+`platform.timeZone` is where the house is. Every time on a screen prints in it, on the server and in the browser alike, so the page never flickers between two times. Default America/New_York; `os-kit check` refuses a zone that does not exist.
 
 The order is: the kit's defaults (the picked direction), then the preset, then the platform's own
 choices. `os-kit check` prints every choice that differs from the default and where it came from,

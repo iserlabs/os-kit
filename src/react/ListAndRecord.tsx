@@ -3,10 +3,10 @@
 import { pinOpen, search, summarize, TOP } from "@iserlabs/web-kit/desk/list-search";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isField, keyAction } from "../core/keys";
-import { position, searchWithRecord, stepId } from "../core/record";
-import { createKnownVersions } from "../core/versions";
+import { position, recordFromSearch, searchWithRecord, stepId } from "../core/record";
+import { createKnownVersions, type SaveResult } from "../core/versions";
 import type { Field, ListView, RecordType } from "../settings/types";
-import { AutosaveField, type SaveFn } from "./AutosaveField";
+import { AutosaveField, type SaveFn, type SaveProblem } from "./AutosaveField";
 import { useOsKit } from "./context";
 import { blankWords, formatValue, monthOf } from "./format";
 import { Icon } from "./icons";
@@ -47,7 +47,11 @@ export type ListAndRecordProps<R extends Row> = {
   heading?: string;
   /** Group rows under headings (month of a date field, by default from the record type's groupBy). */
   groupOf?: (row: R) => string;
+  /** On a wide screen with nothing in the URL, open the first record (default true). */
+  openFirst?: boolean;
 };
+
+const PHONE_QUERY = "(max-width: 759px)";
 
 export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
   const { settings, words, phone, offerUndo, Link } = useOsKit();
@@ -65,7 +69,23 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [showAll, setShowAll] = useState(false);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  /* What this screen saved, laid over the rows it was given, so a saved change stays when you step away and back. */
+  const [kept, setKept] = useState<Record<string, Partial<R>>>({});
   const known = useRef(createKnownVersions(props.versions ?? {})).current;
+  /* A fresh read (new rows and versions from the platform) is adopted, and what this screen kept
+     from its own saves gives way to it once the read is at least as new. */
+  const freshVersions = props.versions;
+  useEffect(() => {
+    if (!freshVersions) return;
+    known.adopt(freshVersions);
+    setKept((k) => {
+      const gone = Object.keys(k).filter((id) => (freshVersions[id] ?? 0) >= known.get(id));
+      if (gone.length === 0) return k;
+      const next = { ...k };
+      for (const id of gone) delete next[id];
+      return next;
+    });
+  }, [freshVersions, known]);
   const listRef = useRef<HTMLDivElement>(null);
   const recordRef = useRef<HTMLElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -78,7 +98,64 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
     [type],
   );
 
-  const live = useMemo(() => props.rows.filter((r) => !hidden.has(r.id)), [props.rows, hidden]);
+  const live = useMemo(
+    () => props.rows.filter((r) => !hidden.has(r.id)).map((r) => (kept[r.id] ? { ...r, ...kept[r.id] } : r)),
+    [props.rows, hidden, kept],
+  );
+  /* Problems a save met (someone else saved first, or it failed), kept here so they are still
+     shown when the person comes back to a record they left while the save was on its way. */
+  const [problems, setProblems] = useState<Record<string, SaveProblem>>({});
+  const clearProblem = useCallback(
+    (k: string) =>
+      setProblems((p) => {
+        const { [k]: _gone, ...rest } = p;
+        return rest;
+      }),
+    [],
+  );
+  const chains = useRef(new Map<string, Promise<unknown>>());
+  const save = props.save;
+  /* Saves of one record go one at a time, each against the newest version this screen knows, so a
+     second save made before the first came back is never a false "someone else saved first". */
+  const saveAndKeep = useMemo<SaveFn<R> | undefined>(
+    () =>
+      save
+        ? (id, patch) => {
+            const mark = (p: (k: string, v: string) => SaveProblem) =>
+              setProblems((all) => {
+                const next = { ...all };
+                for (const [k, v] of Object.entries(patch)) next[`${id}:${k}`] = p(k, String(v ?? ""));
+                return next;
+              });
+            const prev = chains.current.get(id) ?? Promise.resolve();
+            const next = prev.then(async (): Promise<SaveResult<R>> => {
+              let res: SaveResult<R>;
+              try {
+                res = await save(id, patch, known.get(id));
+              } catch (e) {
+                res = { ok: false, reason: "refused", message: e instanceof Error ? e.message : "the save did not reach the server" };
+              }
+              if (res.ok) {
+                known.raise({ [id]: res.version });
+                setKept((k) => ({ ...k, [id]: { ...k[id], ...patch } }));
+              } else if (res.reason === "stale") {
+                known.markStale();
+                known.adopt({ [id]: res.version });
+                const theirs = res.theirs;
+                setKept((k) => ({ ...k, [id]: { ...k[id], ...theirs } }));
+                mark((_, mine) => ({ kind: "stale", mine, by: res.by, at: res.at }));
+              } else {
+                const message = res.message;
+                mark((_, mine) => ({ kind: "failed", mine, message }));
+              }
+              return res;
+            });
+            chains.current.set(id, next);
+            return next;
+          }
+        : undefined,
+    [save, known],
+  );
   const filtered = useMemo(
     () => live.filter((r) => Object.entries(filters).every(([k, v]) => !v || String(r[k] ?? "") === v)),
     [live, filters],
@@ -100,6 +177,26 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
     [ids, openId, open],
   );
   const close = useCallback(() => open(null, "push"), [open]);
+
+  /* Wide screens never sit on an empty pane: open the first record, and when the open one leaves
+     the list (decided, archived, filtered out) open the one that took its place. */
+  const lastIds = useRef<string[]>([]);
+  const wantFirst = props.openFirst !== false && !props.recordState && !props.listState;
+  const idKey = ids.join("\n");
+  useEffect(() => {
+    const ids = idKey ? idKey.split("\n") : [];
+    const prev = lastIds.current;
+    lastIds.current = ids;
+    if (!wantFirst || ids.length === 0 || window.matchMedia(PHONE_QUERY).matches) return;
+    if (!openId) {
+      /* A record named in the address wins over "open the first" (it lands a moment later). */
+      if (prev.length === 0 && !recordFromSearch(window.location.search)) open(ids[0] ?? null, "replace");
+      return;
+    }
+    if (ids.includes(openId) || !prev.includes(openId)) return;
+    const at = Math.min(prev.indexOf(openId), ids.length - 1);
+    open(ids[at] ?? null, "replace");
+  }, [idKey, openId, wantFirst, open]);
 
   /* Keyboard: j/k and arrows step, e edits, Escape closes the record on a phone. */
   useEffect(() => {
@@ -144,17 +241,20 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
     const next = stepId(ids, row.id, 1) ?? stepId(ids, row.id, -1);
     setHidden((h) => new Set(h).add(row.id));
     open(next, "replace");
+    const putBack = () =>
+      setHidden((h) => {
+        const n = new Set(h);
+        n.delete(row.id);
+        return n;
+      });
     offerUndo({
       sentence: `Archived ${title}.`,
       undo: () => {
-        setHidden((h) => {
-          const n = new Set(h);
-          n.delete(row.id);
-          return n;
-        });
+        putBack();
         open(row.id, "replace");
       },
       commit: () => props.onArchive?.(row),
+      restore: putBack,
     });
   };
 
@@ -183,12 +283,10 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
       ) : (
         <>
           <b className="ok-row-title">{String(type ? (r[type.title] ?? "") : r.id)}</b>
-          <span className="ok-row-meta">
-            {listFields
-              .map((f) => formatValue(f, r[f.key]))
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
+          <span className="ok-row-meta">{listFields.map((f) => formatValue(f, r[f.key]) || blankWords(f)).join(" · ")}</span>
+          {Object.keys(problems).some((k) => k.startsWith(`${r.id}:`)) ? (
+            <span className="ok-row-flag">Not saved. Open it to see why.</span>
+          ) : null}
         </>
       )}
     </Link>
@@ -202,7 +300,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
           <tr>
             <th scope="col">{type.fields.find((f) => f.key === type.title)?.label}</th>
             {listFields.map((f) => (
-              <th scope="col" key={f.key}>
+              <th scope="col" key={f.key} data-kind={f.kind}>
                 {f.label}
               </th>
             ))}
@@ -216,9 +314,14 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
                   {String(r[type.title] ?? "")}
                 </Link>
               </th>
-              {listFields.map((f) => (
-                <td key={f.key}>{formatValue(f, r[f.key])}</td>
-              ))}
+              {listFields.map((f) => {
+                const v = formatValue(f, r[f.key]);
+                return (
+                  <td key={f.key} data-kind={f.kind} className={v ? undefined : "ok-blank"}>
+                    {v || "None"}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
@@ -318,8 +421,10 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
           row={openRow}
           type={type}
           readOnly={props.readOnly ?? null}
-          save={props.save}
+          save={saveAndKeep}
           known={known}
+          problems={problems}
+          clearProblem={clearProblem}
           onArchive={props.onArchive ? archive : undefined}
         />
       )}
@@ -330,7 +435,11 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
       kind="empty"
       title="Nothing open yet"
       body={<p>Pick one on the left, or press j and k to move through the list.</p>}
-      step={{ label: `Open the first ${noun[0]}`, onClick: () => ids[0] && open(ids[0], "push") }}
+      step={
+        ids[0]
+          ? { label: `Open the first ${noun[0]}`, onClick: () => open(ids[0] ?? null, "push") }
+          : { label: `Read how ${heading} works`, onClick: () => document.getElementById("ok-know")?.setAttribute("open", "") }
+      }
     />
   );
 
@@ -426,6 +535,8 @@ function DefaultRecord<R extends Row>({
   readOnly,
   save,
   known,
+  problems,
+  clearProblem,
   onArchive,
 }: {
   row: R;
@@ -433,6 +544,8 @@ function DefaultRecord<R extends Row>({
   readOnly: { title: string } | null;
   save?: SaveFn<R>;
   known: ReturnType<typeof createKnownVersions>;
+  problems: Record<string, SaveProblem>;
+  clearProblem: (key: string) => void;
   onArchive?: (row: R) => void;
 }) {
   const { settings } = useOsKit();
@@ -457,6 +570,8 @@ function DefaultRecord<R extends Row>({
             field={f}
             save={save}
             known={known}
+            problem={problems[`${row.id}:${f.key}`] ?? null}
+            clearProblem={() => clearProblem(`${row.id}:${f.key}`)}
             readOnly={Boolean(readOnly) || Boolean(f.readOnly)}
           />
         ) : (

@@ -10,6 +10,7 @@ import {
   defineRoles,
   keyAction,
   knowledgeProblems,
+  memoryQueueStore,
   position,
   recordFromSearch,
   searchWithRecord,
@@ -188,6 +189,37 @@ describe("approval queue: every send and every payment waits for a tap, any size
     expect(q.get(a.id)).toMatchObject({ status: "sent-back", note: "Change the date", decidedBy: "jake" });
     expect(q.get(b.id)?.status).toBe("declined");
     expect(sent).toEqual([]);
+  });
+
+  it("a decision that is not yes, send-back or no is refused and sends nothing", async () => {
+    const { q, newsletter, sent } = setup();
+    const w = await newsletter.request({ to: "list", body: "x" }, { what: "A", by: "arabela" });
+    await expect(q.decide(w.id, "decline" as never, "jake")).rejects.toThrow(/not a decision/);
+    await expect(q.decide(w.id, undefined as never, "jake")).rejects.toThrow(/not a decision/);
+    expect(sent).toEqual([]);
+    expect(q.get(w.id)?.status).toBe("waiting");
+  });
+
+  it("once it went out it is marked sent, even if the first write of that fails", async () => {
+    const base = memoryQueueStore();
+    let failOnce = true;
+    const store = {
+      ...base,
+      update: async (id: string, patch: Parameters<typeof base.update>[1]) => {
+        if (patch.status === "sent" && failOnce) {
+          failOnce = false;
+          throw new Error("database blinked");
+        }
+        return base.update(id, patch);
+      },
+    };
+    const q = createApprovalQueue({ roles, store });
+    const sent: unknown[] = [];
+    const out = q.outlet("send", async (p: unknown) => void sent.push(p));
+    const w = await out.request({ body: "x" }, { what: "A", by: "arabela" });
+    await q.decide(w.id, "yes", "jake");
+    expect(sent).toHaveLength(1);
+    expect(q.get(w.id)?.status).toBe("sent");
   });
 
   it("there is no size threshold: the options refuse one", () => {

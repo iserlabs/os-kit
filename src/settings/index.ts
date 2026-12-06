@@ -23,7 +23,7 @@ const SHAPE: Shape = {
     $schema: "leaf",
     kit: "leaf",
     preset: "leaf",
-    platform: leafs(["name", "short", "version"]),
+    platform: leafs(["name", "short", "version", "timeZone"]),
     look: {
       obj: {
         fonts: { obj: { display: FACE, text: FACE } },
@@ -246,6 +246,13 @@ export function checkSettings(raw: unknown): string[] {
   const p = raw.platform;
   if (!isObj(p) || typeof p.name !== "string" || !p.name.trim() || typeof p.short !== "string" || !p.short.trim())
     errs.push("platform.name and platform.short are required");
+  if (isObj(p) && p.timeZone !== undefined) {
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: String(p.timeZone) });
+    } catch {
+      errs.push(`platform.timeZone "${String(p.timeZone)}" is not a time zone (for example America/New_York)`);
+    }
+  }
   if (raw.preset !== undefined && !(PRESET_NAMES as string[]).includes(raw.preset as string))
     errs.push(`preset "${String(raw.preset)}" is not a preset; choose one of ${PRESET_NAMES.join(", ")}`);
   const look = isObj(raw.look) ? raw.look : {};

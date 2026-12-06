@@ -93,7 +93,7 @@ export function OsShell(props: OsShellProps) {
 
   const items = useMemo<RailItem[]>(() => {
     const own: RailItem[] = settings.needs.screens
-      .filter((s) => !roles || !person.role || roles.sees(person.role, s))
+      .filter((s) => !roles || (person.role ? roles.sees(person.role, s) : false))
       .map((s) => ({ id: s.id, label: s.label, href: base + s.path, group: s.group, icon: s.icon ?? "list", count: counts[s.id] }));
     const queue: RailItem[] = parts.approvalQueue
       ? [{ id: "queue", label: words.queue, href: `${base}/queue`, icon: "queue", count: counts.queue }]

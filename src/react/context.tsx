@@ -16,6 +16,10 @@ export type UndoOffer = {
   undo: () => void | Promise<void>;
   /** Runs when the six seconds end without an Undo (for a change that waits, such as a Yes in the queue). */
   commit?: () => void | Promise<void>;
+  /** Puts the screen back when the commit fails; the strip then says it did not go through. */
+  restore?: () => void;
+  /** A later offer with the same key replaces this one (each autosave of one field) instead of queuing. */
+  key?: string;
 };
 
 export type KitContext = {

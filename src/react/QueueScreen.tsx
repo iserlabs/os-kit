@@ -34,7 +34,7 @@ export function QueueScreen({
   /** A line under the request (the demo marks its sample rows here). */
   note?: string;
 }) {
-  const { words, offerUndo, Link } = useOsKit();
+  const { words, offerUndo, Link, settings } = useOsKit();
   const [done, setDone] = useState<Set<string>>(new Set());
   const rows = useMemo<QRow[]>(
     () => items.filter((i) => i.status === "waiting" && !done.has(i.id)).map((i) => ({ id: i.id, item: i })),
@@ -43,15 +43,17 @@ export function QueueScreen({
 
   const act = (row: QRow, decision: Decision, sentence: string, text?: string) => {
     setDone((d) => new Set(d).add(row.id));
+    const putBack = () =>
+      setDone((d) => {
+        const n = new Set(d);
+        n.delete(row.id);
+        return n;
+      });
     offerUndo({
       sentence,
-      undo: () =>
-        setDone((d) => {
-          const n = new Set(d);
-          n.delete(row.id);
-          return n;
-        }),
+      undo: putBack,
       commit: () => decide(row.id, decision, text),
+      restore: putBack,
     });
   };
 
@@ -91,6 +93,7 @@ export function QueueScreen({
           note={note}
           Link={Link}
           words={words}
+          timeZone={settings.platform.timeZone}
         />
       )}
       groupOf={undefined}
@@ -107,6 +110,7 @@ function Request({
   note,
   Link,
   words,
+  timeZone,
 }: {
   row: QRow;
   canApprove: boolean;
@@ -116,12 +120,19 @@ function Request({
   note?: string;
   Link: ReturnType<typeof useOsKit>["Link"];
   words: ReturnType<typeof useOsKit>["words"];
+  timeZone?: string;
 }) {
   const i = row.item;
   const [back, setBack] = useState(false);
   const [why, setWhy] = useState("");
   const id = useId();
-  const when = new Date(i.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const when = new Date(i.at).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: timeZone ?? "America/New_York",
+  });
   const q = kitFeatures(words).find((f) => f.id === "queue");
   return (
     <div className="ok-record-body">
@@ -129,10 +140,13 @@ function Request({
       <h2 className="ok-title" tabIndex={-1}>
         {i.what}
       </h2>
-      <p className="ok-sub">
-        Asked by {i.by}, {when}
-      </p>
       <dl className="ok-facts">
+        <div className={i.amountCents !== undefined ? "ok-fact" : "ok-fact ok-wide"}>
+          <dt className="ok-label">Asked by</dt>
+          <dd className="ok-fact-v">
+            {i.by}, {when}
+          </dd>
+        </div>
         {i.amountCents !== undefined ? (
           <div className="ok-fact">
             <dt className="ok-label">Amount</dt>

@@ -151,7 +151,13 @@ export type Needs = {
   words: Words;
 };
 
-export type Platform = { name: string; short: string; version?: string };
+export type Platform = {
+  name: string;
+  short: string;
+  version?: string;
+  /** Where the house is: times the server and the browser both print in (default America/New_York). */
+  timeZone?: string;
+};
 
 export type OsKitSettings = {
   kit: string;

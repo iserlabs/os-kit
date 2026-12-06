@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WaitingItem } from "../core/approval";
+import { defineRoles } from "../core/roles";
 import { createVersionedStore } from "../core/versions";
 import { defineOsKit } from "../settings";
 import { ListAndRecord, OsShell, QueueScreen, StateCard, type StateKind } from "./index";
@@ -166,6 +167,200 @@ describe("list and record: '3 of 9', j and k, the URL holds the open record", ()
   });
 });
 
+describe("list and record: nothing typed or decided is lost from view", () => {
+  it("a saved change stays when you step away and come back", async () => {
+    const store = createVersionedStore(Object.fromEntries(rows.map((r) => [r.id, r])));
+    render(
+      shell(
+        <ListAndRecord
+          screen="happenings"
+          recordType="program"
+          rows={rows}
+          initialOpen="p3"
+          versions={{ p3: 1 }}
+          save={(id, patch, against) => store.save(id, against, patch, "Arabela")}
+        />,
+      ),
+    );
+    const box = screen.getByLabelText("Summary, as published") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "Summary 3, edited" } });
+    await act(async () => {
+      fireEvent.blur(box);
+    });
+    fireEvent.keyDown(window, { key: "j" });
+    fireEvent.keyDown(window, { key: "k" });
+    expect((screen.getByLabelText("Summary, as published") as HTMLTextAreaElement).value).toBe("Summary 3, edited");
+  });
+
+  it("a saved change offers Undo, and Undo puts the words back and saves them", async () => {
+    const store = createVersionedStore(Object.fromEntries(rows.map((r) => [r.id, r])));
+    render(
+      shell(
+        <ListAndRecord
+          screen="happenings"
+          recordType="program"
+          rows={rows}
+          initialOpen="p3"
+          versions={{ p3: 1 }}
+          save={(id, patch, against) => store.save(id, against, patch, "Arabela")}
+        />,
+      ),
+    );
+    const box = screen.getByLabelText("Summary, as published") as HTMLTextAreaElement;
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "Rewritten" } });
+    await act(async () => {
+      fireEvent.blur(box);
+    });
+    expect(screen.getByText("Saved the summary, as published.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    });
+    expect(box.value).toBe("Summary 3");
+    expect((await store.read("p3"))?.value.summary).toBe("Summary 3");
+  });
+
+  it("a wide screen with nothing in the URL opens the first record", () => {
+    render(shell(<ListAndRecord screen="happenings" recordType="program" rows={rows} />));
+    expect(screen.getByText("1 of 9")).toBeTruthy();
+    expect(window.location.search).toBe("?record=p1");
+  });
+
+  it("a phone with nothing in the URL keeps the list in front", () => {
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ ...mm(q), matches: true })) as typeof window.matchMedia;
+    try {
+      render(shell(<ListAndRecord screen="happenings" recordType="program" rows={rows} />));
+      expect(window.location.search).toBe("");
+    } finally {
+      window.matchMedia = mm;
+    }
+  });
+});
+
+describe("the code pass: waits, failures and races", () => {
+  const item: WaitingItem = {
+    id: "w1",
+    kind: "pay",
+    outlet: "refund",
+    what: "Refund one ticket",
+    preview: "$20 back to the card.",
+    payload: {},
+    by: "Arabela",
+    at: "2026-12-06T19:20:00.000Z",
+    status: "waiting",
+    amountCents: 2000,
+  };
+  const second: WaitingItem = { ...item, id: "w2", what: "Second refund", preview: "$10 back." };
+
+  it("a second Yes never cuts the first one's six seconds short", () => {
+    vi.useFakeTimers();
+    const decide = vi.fn();
+    render(shell(<QueueScreen items={[item, second]} canApprove approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
+    act(() => vi.advanceTimersByTime(3000));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
+    expect(decide).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(3000));
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(decide).toHaveBeenCalledWith("w1", "yes", undefined);
+    act(() => vi.advanceTimersByTime(3000));
+    expect(decide).toHaveBeenCalledTimes(2);
+  });
+
+  it("a Yes whose decide fails comes back to the list and says it did not go through", async () => {
+    vi.useFakeTimers();
+    const decide = vi.fn().mockRejectedValue(new Error("The card company said no."));
+    render(shell(<QueueScreen items={[item]} canApprove approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
+    await act(async () => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(screen.getByRole("alert").textContent).toMatch(/did not go through.*card company said no/i);
+    expect(screen.getAllByText("Refund one ticket").length).toBeGreaterThan(0);
+  });
+
+  it("leaving the page while a Yes waits asks first", () => {
+    vi.useFakeTimers();
+    render(shell(<QueueScreen items={[item]} canApprove approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
+    const e = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
+  it("a record named in the address wins over opening the first", () => {
+    window.history.replaceState(null, "", "/happenings?record=p5");
+    render(shell(<ListAndRecord screen="happenings" recordType="program" rows={rows} />));
+    expect(screen.getByText("5 of 9")).toBeTruthy();
+    expect(window.location.search).toBe("?record=p5");
+  });
+
+  it("two saves sent before the first comes back are never a false clash", async () => {
+    const store = createVersionedStore(Object.fromEntries(rows.map((r) => [r.id, r])));
+    const slow = (id: string, patch: Partial<(typeof rows)[number]>, against: number) =>
+      new Promise<Awaited<ReturnType<typeof store.save>>>((ok) => setTimeout(() => ok(store.save(id, against, patch, "Arabela")), 20));
+    render(shell(<ListAndRecord screen="happenings" recordType="program" rows={rows} initialOpen="p3" versions={{ p3: 1 }} save={slow} />));
+    const box = screen.getByLabelText("Summary, as published") as HTMLTextAreaElement;
+    fireEvent.change(box, { target: { value: "One" } });
+    fireEvent.blur(box);
+    fireEvent.change(box, { target: { value: "One two" } });
+    fireEvent.blur(box);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 80));
+    });
+    expect(screen.queryByText(/Someone else saved/)).toBeNull();
+    expect((await store.read("p3"))?.value.summary).toBe("One two");
+  });
+
+  it("a clash met after stepping away is waiting on the record when you come back", async () => {
+    const store = createVersionedStore(Object.fromEntries(rows.map((r) => [r.id, r])));
+    await store.save("p3", 1, { summary: "Theirs" }, "Robin");
+    render(
+      shell(
+        <ListAndRecord
+          screen="happenings"
+          recordType="program"
+          rows={rows}
+          initialOpen="p3"
+          versions={{ p3: 1 }}
+          save={(id, patch, against) => store.save(id, against, patch, "Arabela")}
+        />,
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("Summary, as published"), { target: { value: "Mine" } });
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "j" });
+    });
+    expect(screen.getByText("Not saved. Open it to see why.")).toBeTruthy();
+    await act(async () => {
+      fireEvent.keyDown(window, { key: "k" });
+    });
+    expect(screen.getByText(/Someone else saved summary, as published first/i)).toBeTruthy();
+    expect((screen.getByLabelText("Summary, as published") as HTMLTextAreaElement).value).toBe("Theirs");
+  });
+
+  it("a person with no role sees no screens in the menu", () => {
+    const roles = defineRoles([{ id: "jake", name: "Jake", approves: true, money: true, logins: true, scope: "all", writes: true }]);
+    render(
+      <OsShell
+        settings={settings}
+        current="happenings"
+        person={{ name: "Someone" }}
+        roles={roles}
+        houses={[]}
+        house=""
+        signOutHref="/signout"
+        onFeedback={() => {}}
+      >
+        <p>work</p>
+      </OsShell>,
+    );
+    const rail = screen.getByRole("navigation", { name: "Test menu" });
+    expect(within(rail).queryByRole("link", { name: /Happenings/ })).toBeNull();
+  });
+});
+
 describe("states: each is a card with exactly one next step", () => {
   it.each(["loading", "empty", "error", "readOnly", "notAllowed", "stale"] as StateKind[])("%s", (kind) => {
     render(shell(<StateCard kind={kind} title={`The ${kind} card`} step={{ label: "The one step", onClick: () => {} }} />));
@@ -195,6 +390,14 @@ describe("approval queue screen: Yes waits behind Undo, then decides", () => {
     expect(decide).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(6000));
     expect(decide).toHaveBeenCalledWith("w1", "yes", undefined);
+  });
+  it("a decided request leaves the list and the next one opens", () => {
+    vi.useFakeTimers();
+    const second = { ...item, id: "w2", what: "RSVP confirmations", preview: "See you Thursday." };
+    render(shell(<QueueScreen items={[item, second]} canApprove approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
+    expect(screen.getByText("See you Thursday.")).toBeTruthy();
+    expect(screen.getByText("1 of 1")).toBeTruthy();
   });
   it("someone who cannot approve sees who can, and no Yes", () => {
     render(shell(<QueueScreen items={[item]} canApprove={false} approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));

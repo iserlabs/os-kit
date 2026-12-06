@@ -100,6 +100,8 @@ export function createApprovalQueue(options: Options) {
   const decide = async (id: string, decision: Decision, actor: string, note?: string): Promise<WaitingItem> => {
     const item = store.get(id);
     if (!item) throw new Error("That request is not in the queue.");
+    if (decision !== "yes" && decision !== "no" && decision !== "send-back")
+      throw new Error(`"${String(decision)}" is not a decision. The three are yes, send-back and no.`);
     if (!roles.can(actor, "approve")) throw new Error(`${roles.displayName(actor)} cannot approve sends or payments.`);
     if (item.status !== "waiting") return item;
     const decided = { decidedBy: actor, decidedAt: now().toISOString() };
@@ -111,11 +113,21 @@ export function createApprovalQueue(options: Options) {
       const deliver = delivers.get(item.outlet);
       if (!deliver) throw new Error(`No outlet "${item.outlet}" is declared, so nothing can go out.`);
       await store.update(id, { status: "sending", ...decided });
+      /* Only the delivery itself can fail the item: once it went out, it is marked sent even if
+         that write has to be retried, so a sent payment is never shown as failed. */
+      let delivered = false;
       try {
         await deliver(item.payload);
-        await store.update(id, { status: "sent" });
+        delivered = true;
       } catch (e) {
         await store.update(id, { status: "failed", error: e instanceof Error ? e.message : String(e) });
+      }
+      if (delivered) {
+        try {
+          await store.update(id, { status: "sent" });
+        } catch {
+          await store.update(id, { status: "sent" });
+        }
       }
     }
     return store.get(id) as WaitingItem;

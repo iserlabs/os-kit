@@ -4,69 +4,136 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createUndoWindow, UNDO_MS } from "../core/timing";
 import type { UndoOffer } from "./context";
 
+type Entry = { n: number; offer: UndoOffer; win: ReturnType<typeof createUndoWindow> };
+type Notice = { sentence: string };
+
 /**
  * The six-second Undo strip for deletes, moves and anything that waits (a Yes in the queue).
- * One at a time: a new offer settles the last one first. It waits while the pointer or focus is
- * on it, then gives a fresh six seconds (the Bodhicitta planner's undo-strip.tsx behavior).
+ * Every change keeps its own six seconds: a second change never cuts the first one short. The
+ * strip shows the newest; Undo takes back the newest. While the pointer or focus is on the strip,
+ * every clock waits, then each gets a fresh six seconds (the Bodhicitta planner's undo-strip
+ * behavior). A commit that fails puts the change back and says so until it is closed. Leaving the
+ * page while a change still waits asks first.
  */
 export function useUndoHost(undoWord: string) {
-  const [offer, setOffer] = useState<UndoOffer | null>(null);
-  const current = useRef<UndoOffer | null>(null);
-  const win = useRef<ReturnType<typeof createUndoWindow> | null>(null);
+  const entries = useRef<Entry[]>([]);
+  const [shown, setShown] = useState<{ sentence: string; waiting: number } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const seq = useRef(0);
 
-  const settle = useCallback(() => {
-    const o = current.current;
-    current.current = null;
-    win.current?.cancel();
-    setOffer(null);
-    if (o?.commit) void o.commit();
+  const sync = useCallback(() => {
+    const top = entries.current[entries.current.length - 1];
+    setShown(top ? { sentence: top.offer.sentence, waiting: entries.current.length } : null);
   }, []);
 
-  useEffect(() => {
-    win.current = createUndoWindow(settle, UNDO_MS);
-    return () => {
-      win.current?.cancel();
-      const o = current.current;
-      current.current = null;
-      if (o?.commit) void o.commit();
-    };
-  }, [settle]);
+  const run = useCallback(async (o: UndoOffer) => {
+    if (!o.commit) return;
+    try {
+      await o.commit();
+    } catch (e) {
+      o.restore?.();
+      const why = e instanceof Error ? e.message : String(e);
+      setNotice({ sentence: `That did not go through: ${o.sentence} ${why}`.trim() });
+    }
+  }, []);
+
+  const take = useCallback(
+    (n: number) => {
+      const at = entries.current.findIndex((x) => x.n === n);
+      if (at < 0) return null;
+      const [e] = entries.current.splice(at, 1);
+      e?.win.cancel();
+      sync();
+      return e ?? null;
+    },
+    [sync],
+  );
 
   const offerUndo = useCallback(
-    (o: UndoOffer) => {
-      if (current.current) settle();
-      current.current = o;
-      setOffer(o);
-      win.current?.start();
+    (offer: UndoOffer) => {
+      if (offer.key) {
+        const same = entries.current.find((x) => x.offer.key === offer.key);
+        if (same) {
+          take(same.n);
+          void run(same.offer);
+        }
+      }
+      const n = ++seq.current;
+      const win = createUndoWindow(() => {
+        const e = take(n);
+        if (e) void run(e.offer);
+      }, UNDO_MS);
+      entries.current.push({ n, offer, win });
+      win.start();
+      sync();
     },
-    [settle],
+    [run, sync, take],
   );
 
   const undo = useCallback(() => {
-    const o = current.current;
-    current.current = null;
-    win.current?.cancel();
-    setOffer(null);
-    if (o) void o.undo();
+    const top = entries.current[entries.current.length - 1];
+    if (!top) return;
+    take(top.n);
+    void top.offer.undo();
+  }, [take]);
+
+  const hold = useCallback(() => {
+    for (const e of entries.current) e.win.hold();
+  }, []);
+  const release = useCallback(() => {
+    for (const e of entries.current) e.win.release();
   }, []);
 
+  /* Unmount (the screen goes away inside the app): what was waiting goes ahead, as promised. */
+  useEffect(
+    () => () => {
+      const left = entries.current.splice(0);
+      for (const e of left) {
+        e.win.cancel();
+        void run(e.offer);
+      }
+    },
+    [run],
+  );
+
+  /* Closing the tab or leaving the site while a change waits: the browser asks first. */
+  const waiting = shown !== null;
+  useEffect(() => {
+    if (!waiting) return;
+    const onLeave = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onLeave);
+    return () => window.removeEventListener("beforeunload", onLeave);
+  }, [waiting]);
+
   const strip = (
-    <div className="ok-undo" data-open={offer ? "true" : "false"} aria-live="polite">
-      {offer ? (
-        <div className="ok-undo-in" onPointerEnter={() => win.current?.hold()} onPointerLeave={() => win.current?.release()}>
-          <span>{offer.sentence}</span>
-          <button
-            type="button"
-            className="ok-btn ok-undo-btn"
-            onFocus={() => win.current?.hold()}
-            onBlur={() => win.current?.release()}
-            onClick={undo}
-          >
-            {undoWord}
-          </button>
-        </div>
-      ) : null}
+    <div className="ok-undo" data-open={shown || notice ? "true" : "false"}>
+      <div aria-live="polite">
+        {shown ? (
+          <div className="ok-undo-in" onPointerEnter={hold} onPointerLeave={release}>
+            <span>
+              {shown.sentence}
+              {shown.waiting > 1 ? <span className="ok-undo-more"> {shown.waiting - 1} more waiting.</span> : null}
+            </span>
+            <button type="button" className="ok-btn ok-undo-btn" onFocus={hold} onBlur={release} onClick={undo}>
+              {undoWord}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      <div role="alert">
+        {notice ? (
+          <div className="ok-undo-in ok-undo-fail">
+            <span>{notice.sentence}</span>
+            <button type="button" className="ok-btn ok-undo-btn" onClick={() => setNotice(null)}>
+              Close
+            </button>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
-  return { offerUndo, strip, open: offer !== null };
+  return { offerUndo, strip, open: shown !== null };
 }

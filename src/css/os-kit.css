@@ -24,6 +24,14 @@
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+/* Figures line up only where they are compared (counts, positions, amounts, table cells); titles and
+   sentences keep the face's own figures and punctuation. */
+.ok-pos,
+.ok-list-count,
+.ok-money,
+.ok-table td,
+.ok-saveline {
   font-variant-numeric: tabular-nums;
 }
 .ok-app *,
@@ -43,9 +51,8 @@
 }
 
 /* ------------------------------------------------------------------ type and controls */
-.ok-app h1,
-.ok-app h2,
-.ok-app h3 {
+/* Resets carry no extra weight (:where), so every kit class below them wins without a second selector. */
+.ok-app :where(h1, h2, h3) {
   font-family: var(--ok-display);
   font-weight: var(--ok-display-weight);
   margin: 0;
@@ -53,10 +60,10 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.ok-app p {
+.ok-app :where(p) {
   margin: 0;
 }
-.ok-app a {
+.ok-app :where(a) {
   color: inherit;
 }
 .ok-muted {
@@ -170,6 +177,8 @@
   opacity: 1;
 }
 .ok-textarea {
+  field-sizing: content;
+  max-height: 60vh;
   min-height: 132px;
   resize: vertical;
   line-height: 1.55;
@@ -222,6 +231,14 @@
 }
 .ok-skip:focus {
   top: 12px;
+  position: fixed;
+  z-index: 1000;
+}
+/* With the top bar showing, the skip link appears just under it, never over it. */
+@media (max-width: 1099px) {
+  .ok-skip:focus {
+    top: 64px;
+  }
 }
 
 /* ------------------------------------------------------------------ the rail */
@@ -600,19 +617,57 @@
   font-size: var(--ok-fs-small);
   white-space: nowrap;
 }
+.ok-list {
+  container: ok-list / inline-size;
+}
 .ok-list-tools {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   padding: 0 8px 8px;
 }
+/* A narrow list gives the find box its own row and puts the filter and the view switch under it;
+   a wide one keeps all three on one row. */
 .ok-find {
-  flex: 1 1 160px;
+  flex: 1 1 100%;
+}
+.ok-filter {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ok-filter .ok-select {
+  width: 100%;
+}
+.ok-views {
+  margin-left: auto;
+}
+/* A narrow list trims the view switch so the filter keeps its whole label ("Every kind"). */
+@container ok-list (max-width: 359px) {
+  .ok-views .ok-view span {
+    min-height: var(--ok-tap);
+    padding: 0 10px;
+  }
+  .ok-filter .ok-select {
+    padding-right: 4px;
+  }
+}
+@container ok-list (min-width: 520px) {
+  .ok-find {
+    flex: 1 1 180px;
+  }
+  .ok-filter {
+    flex: 0 1 auto;
+  }
+  .ok-views {
+    margin-left: 0;
+  }
 }
 .ok-views {
   display: inline-flex;
   border: 0;
-  margin: 0;
+  margin-block: 0;
+  margin-right: 0;
   padding: 0;
 }
 .ok-view {
@@ -665,6 +720,7 @@
   font-family: var(--ok-text);
   font-weight: 600;
   color: var(--ok-muted);
+  margin: 14px var(--ok-row-x) 4px;
 }
 .ok-rows {
   display: flex;
@@ -714,7 +770,75 @@
 .ok-table {
   width: 100%;
   border-collapse: collapse;
+  table-layout: fixed;
   font-size: max(15px, var(--ok-fs-small));
+}
+/* Every month's table lines up: the title takes what is left, the other columns a fixed width. */
+.ok-table :is(th, td):not(:first-child) {
+  width: 7.5em;
+  overflow-wrap: anywhere;
+}
+.ok-table :is(th, td):is([data-kind="date"], [data-kind="time"], [data-kind="money"], [data-kind="count"]) {
+  white-space: nowrap;
+}
+/* One column header for the whole list: later months keep theirs for screen readers only. */
+.ok-group + .ok-group .ok-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ok-table td.ok-blank {
+  color: var(--ok-muted);
+}
+/* A link inside a fact (the record a request is about) is a full 44px tap, however short its words. */
+.ok-fact-v a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ok-tap);
+}
+/* A table in a narrow list becomes stacked rows: the title on its own line, the rest under it. */
+@container ok-list (max-width: 459px) {
+  .ok-table,
+  .ok-table tbody {
+    display: block;
+  }
+  .ok-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ok-table tbody tr {
+    display: block;
+    padding: 0 var(--ok-row-x) var(--ok-row-y);
+    border-bottom: 1px solid var(--ok-line);
+  }
+  .ok-table .ok-row-link {
+    display: flex;
+    align-items: center;
+    padding: 2px 0;
+  }
+  .ok-table tbody :is(th, td) {
+    display: inline;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .ok-table tbody th {
+    display: block;
+  }
+  .ok-table tbody td {
+    font-size: var(--ok-fs-small);
+    color: var(--ok-muted);
+  }
+  .ok-table tbody td + td::before {
+    content: " · ";
+  }
 }
 .ok-table th,
 .ok-table td {
@@ -737,10 +861,13 @@
 }
 .ok-table tbody th {
   font-weight: 500;
+  padding: 0;
 }
+/* The title link fills its cell to the full 44px tap height; its ::after stretches over the row. */
 .ok-row-link {
-  display: inline-block;
-  min-height: calc(var(--ok-tap) - 2 * var(--ok-row-y));
+  display: block;
+  min-height: var(--ok-tap);
+  padding: var(--ok-row-y) var(--ok-row-x);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -751,6 +878,7 @@
 }
 
 .ok-record {
+  container: ok-record / inline-size;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -795,8 +923,9 @@
   gap: 6px;
 }
 .ok-pos {
-  font-size: var(--ok-fs-small);
-  color: var(--ok-muted);
+  font-size: max(15px, var(--ok-fs-small));
+  font-weight: 600;
+  color: var(--ok-ink);
   margin-right: 4px;
   white-space: nowrap;
 }
@@ -814,11 +943,12 @@
 .ok-title {
   font-size: var(--ok-fs-title);
   line-height: 1.12;
-  margin: 4px 0 6px;
+  margin: 4px 0 10px;
   letter-spacing: -0.005em;
 }
 .ok-app .ok-title {
   font-size: var(--ok-fs-title);
+  margin: 4px 0 10px;
 }
 .ok-title:focus {
   outline: none;
@@ -834,6 +964,15 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--ok-gap);
   margin: 12px 0 18px;
+}
+/* A narrow record pane (a tablet) stacks the facts and keeps the title near the board's size. */
+@container ok-record (max-width: 559px) {
+  .ok-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ok-app .ok-title {
+    font-size: min(var(--ok-fs-title), 32px);
+  }
 }
 .ok-fact {
   background: var(--ok-surface);
@@ -918,6 +1057,8 @@
 
 /* ------------------------------------------------------------------ states */
 .ok-state {
+  display: flex;
+  flex-direction: column;
   background: var(--ok-surface);
   border-radius: var(--ok-r-out);
   padding: 20px 22px;
@@ -926,6 +1067,12 @@
 }
 .ok-record > .ok-state:first-child {
   margin-top: var(--ok-pad);
+}
+/* The two cards that need attention carry a straight bar on the left; its corners are square so the
+   bar never curves into a crescent. */
+.ok-state:is([data-kind="error"], [data-kind="stale"]) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 .ok-state[data-kind="error"] {
   box-shadow: inset 4px 0 0 var(--ok-danger);
@@ -947,8 +1094,10 @@
 .ok-state-body p + p {
   margin-top: 6px;
 }
+/* The one next step sits at the foot of its card, so cards side by side line their steps up. */
 .ok-state-step {
-  margin-top: 14px;
+  margin-top: auto;
+  padding-top: 14px;
 }
 .ok-skel-group {
   margin: 12px 0 4px;
@@ -987,6 +1136,21 @@
 }
 .ok-undo-in span {
   overflow-wrap: anywhere;
+}
+.ok-undo > div {
+  display: grid;
+  gap: 8px;
+}
+.ok-undo > div + div:not(:empty) {
+  margin-top: 8px;
+}
+.ok-undo-more {
+  opacity: 0.85;
+}
+.ok-undo-fail {
+  box-shadow:
+    inset 4px 0 0 var(--ok-danger),
+    0 10px 30px rgb(0 0 0 / 0.25);
 }
 .ok-app .ok-undo-btn {
   background: transparent;
@@ -1173,6 +1337,12 @@
   }
   .ok-spine {
     padding-top: 8px;
+  }
+  /* On a phone the back-and-step bar reads as a bar: a rule under it, room before the title. */
+  .ok-spine-bar {
+    margin: 0 -16px 14px;
+    padding: 0 8px 8px;
+    border-bottom: 1px solid var(--ok-line);
   }
   .ok-title,
   .ok-app .ok-title {

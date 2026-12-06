@@ -29,6 +29,11 @@ describe("settings: defaults are the picked direction (Rail and record)", () => 
 });
 
 describe("settings: anything not on the allowance list, or past its limit, fails", () => {
+  it("a platform time zone must be a real one", () => {
+    expect(checkSettings({ platform: { name: "A", short: "A", timeZone: "America/New_York" } })).toEqual([]);
+    expect(checkSettings({ platform: { name: "A", short: "A", timeZone: "Mars/Olympus" } }).join(" ")).toMatch(/not a time zone/);
+  });
+
   it("an unknown key is refused by name", () => {
     expect(checkSettings({ ...base, look: { glow: true } }).join("\n")).toMatch(/look\.glow is not on the allowance list/);
     expect(checkSettings({ ...base, needs: { autoApproveUnder: 50 } }).join("\n")).toMatch(

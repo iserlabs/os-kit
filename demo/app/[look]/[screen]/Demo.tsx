@@ -61,7 +61,8 @@ export function Demo(p: Props) {
   const partner = p.house === "partner";
   const houseNow = partner ? look.houses[1] : look.houses[0];
   const base = `/${p.look}`;
-  const rows = p.rows === "500" ? lengthTest(500) : PROGRAMS;
+  const rows = useMemo(() => (p.rows === "500" ? lengthTest(500) : PROGRAMS), [p.rows]);
+  const versions = useMemo(() => Object.fromEntries(rows.map((r) => [r.id, 1])), [rows]);
   const words = settings.needs.words;
   const homeLabel = look.houses[0]?.label ?? "";
 
@@ -145,7 +146,7 @@ export function Demo(p: Props) {
                 }
               : null
         }
-        versions={Object.fromEntries(rows.map((r) => [r.id, 1]))}
+        versions={versions}
         save={p.rows ? undefined : (id, patch, against) => store.save(id, against, patch, person.name)}
         onArchive={() => {}}
       />

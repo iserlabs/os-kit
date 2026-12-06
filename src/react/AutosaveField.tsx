@@ -5,17 +5,23 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createDebouncer, createSaveTracker, SAVE_DELAY_MS } from "../core/timing";
 import type { createKnownVersions, SaveResult } from "../core/versions";
 import type { Field } from "../settings/types";
+import { useOsKit } from "./context";
 import { timeNow } from "./format";
 import { StateCard } from "./StateCard";
 
 type Row = { id: string } & Record<string, unknown>;
 export type SaveFn<R extends Row = Row> = (id: string, patch: Partial<R>, against: number) => Promise<SaveResult<R>>;
-type Status = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: string } | { kind: "failed"; message: string };
+/** What a save met, held by the list so it is still shown after the person left and came back. */
+export type SaveProblem =
+  | { kind: "stale"; mine: string; by: string | null; at: string }
+  | { kind: "failed"; mine: string; message: string };
+type Status = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: string };
 
 /**
  * One long text field that saves itself: 0.8 seconds after typing stops, against the version this
  * screen last saw. A save made against an older version is refused by the store; the field then
- * shows theirs, keeps yours, and offers one step: put mine back.
+ * shows theirs, keeps yours, and offers one step: put mine back. After a save, Undo puts back the
+ * words as they were before this round of typing.
  */
 export function AutosaveField<R extends Row>({
   row,
@@ -23,53 +29,78 @@ export function AutosaveField<R extends Row>({
   save,
   known,
   readOnly,
+  problem = null,
+  clearProblem = () => {},
 }: {
   row: R;
   field: Field;
   save?: SaveFn<R>;
   known: ReturnType<typeof createKnownVersions>;
   readOnly: boolean;
+  problem?: SaveProblem | null;
+  clearProblem?: () => void;
 }) {
   const id = useId();
   const initial = String(row[field.key] ?? "");
-  const [value, setValue] = useState(initial);
+  const [value, setValue] = useState(problem?.kind === "failed" ? problem.mine : initial);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
-  const [conflict, setConflict] = useState<{ mine: string; by: string | null; at: string } | null>(null);
-  const latest = useRef(initial);
+  const latest = useRef(value);
   const tracker = useRef(createSaveTracker(initial));
   const { setDirty } = useUnsavedWork(`${row.id}:${field.key}`);
+  const { offerUndo } = useOsKit();
+  /* The words as they stood before this round of typing: what Undo puts back. */
+  const before = useRef(initial);
+  const box = useRef<HTMLTextAreaElement>(null);
 
-  const send = async (text: string) => {
+  const send = async (text: string, offer = true) => {
     if (!save || !tracker.current.begin(text)) return;
     setStatus({ kind: "saving" });
-    let res: SaveResult<R>;
-    try {
-      res = await save(row.id, { [field.key]: text } as Partial<R>, known.get(row.id));
-    } catch (e) {
-      tracker.current.finish(text, false);
-      setStatus({ kind: "failed", message: e instanceof Error ? e.message : "the save did not reach the server" });
+    const res = await save(row.id, { [field.key]: text } as Partial<R>, known.get(row.id));
+    tracker.current.finish(text, res.ok);
+    if (!res.ok) {
+      setStatus({ kind: "idle" });
       return;
     }
-    if (res.ok) {
-      known.raise({ [row.id]: res.version });
-      tracker.current.finish(text, true);
-      setDirty(tracker.current.unsaved(latest.current));
-      setStatus({ kind: "saved", at: timeNow() });
-    } else if (res.reason === "stale") {
-      known.markStale();
-      known.adopt({ [row.id]: res.version });
-      const theirs = String(res.theirs[field.key] ?? "");
-      tracker.current = createSaveTracker(theirs);
-      latest.current = theirs;
-      setValue(theirs);
-      setDirty(false);
-      setConflict({ mine: text, by: res.by, at: res.at });
-      setStatus({ kind: "idle" });
-    } else {
-      tracker.current.finish(text, false);
-      setStatus({ kind: "failed", message: res.message });
+    setDirty(tracker.current.unsaved(latest.current));
+    setStatus({ kind: "saved", at: timeNow() });
+    const was = before.current;
+    if (offer && was !== text) {
+      offerUndo({
+        key: `save:${row.id}:${field.key}`,
+        sentence: `Saved the ${field.label.toLowerCase()}.`,
+        undo: () => {
+          latest.current = was;
+          setValue(was);
+          void send(was, false);
+        },
+      });
     }
   };
+
+  /* Someone else saved first: theirs is now the row's value; show it and keep mine in the card. */
+  const stale = problem?.kind === "stale" ? problem : null;
+  useEffect(() => {
+    if (!stale) return;
+    tracker.current = createSaveTracker(initial);
+    latest.current = initial;
+    setValue(initial);
+    setDirty(false);
+  }, [stale, initial, setDirty]);
+
+  /* The row changed underneath (a save that landed after a step away and back, or a fresh read):
+     follow it, unless this field holds words not yet saved. */
+  useEffect(() => {
+    if (tracker.current.unsaved(latest.current) || document.activeElement === box.current) return;
+    if (latest.current === initial) return;
+    tracker.current = createSaveTracker(initial);
+    latest.current = initial;
+    setValue(initial);
+  }, [initial]);
+
+  /* Words carried back from a save that failed while the person was away still need saving. */
+  useEffect(() => {
+    if (problem?.kind === "failed") setDirty(true);
+  }, [problem, setDirty]);
 
   const debounce = useRef<ReturnType<typeof createDebouncer> | null>(null);
   const sendRef = useRef(send);
@@ -81,26 +112,26 @@ export function AutosaveField<R extends Row>({
   }, []);
 
   const label = field.label;
-  const at = conflict ? new Date(conflict.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  const at = stale ? new Date(stale.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
   return (
     <div className="ok-field ok-field-long">
-      {conflict ? (
+      {stale ? (
         <StateCard
           kind="stale"
           title={`Someone else saved ${label.toLowerCase()} first`}
           body={
             <>
               <p>
-                {conflict.by ?? "Someone"} saved theirs at {at}. Theirs is showing below; nothing of yours is lost. Yours was:
+                {stale.by ?? "Someone"} saved theirs at {at}. Theirs is showing below; nothing of yours is lost. Yours was:
               </p>
-              <blockquote className="ok-mine">{conflict.mine}</blockquote>
+              <blockquote className="ok-mine">{stale.mine}</blockquote>
             </>
           }
           step={{
             label: "Put mine back",
             onClick: () => {
-              const mine = conflict.mine;
-              setConflict(null);
+              const mine = stale.mine;
+              clearProblem();
               latest.current = mine;
               setValue(mine);
               void send(mine);
@@ -113,6 +144,7 @@ export function AutosaveField<R extends Row>({
       </label>
       <textarea
         id={id}
+        ref={box}
         className="ok-input ok-textarea"
         value={value}
         readOnly={readOnly || !save}
@@ -121,22 +153,33 @@ export function AutosaveField<R extends Row>({
           latest.current = e.target.value;
           setValue(e.target.value);
           setDirty(true);
+          if (problem?.kind === "failed") clearProblem();
           debounce.current?.schedule();
+        }}
+        onFocus={() => {
+          before.current = latest.current;
         }}
         onBlur={() => debounce.current?.flush()}
       />
       <p className="ok-saveline" aria-live="polite">
         {status.kind === "saving" ? <span className="ok-muted">Saving</span> : null}
-        {status.kind === "saved" ? <span className="ok-ok">Saved at {status.at}</span> : null}
-        {status.kind === "failed" ? (
+        {status.kind === "saved" && !problem ? <span className="ok-ok">Saved at {status.at}</span> : null}
+        {problem?.kind === "failed" ? (
           <span className="ok-danger">
-            Not saved: {status.message}. Your words are still here.{" "}
-            <button type="button" className="ok-btn ok-btn-quiet" onClick={() => void send(latest.current)}>
+            Not saved: {problem.message}. Your words are still here.{" "}
+            <button
+              type="button"
+              className="ok-btn ok-btn-quiet"
+              onClick={() => {
+                clearProblem();
+                void send(latest.current);
+              }}
+            >
               Try again
             </button>
           </span>
         ) : null}
-        {status.kind === "idle" && !conflict ? (
+        {status.kind === "idle" && !problem ? (
           <span className="ok-muted">{readOnly || !save ? "Read only" : "Saves by itself as you type"}</span>
         ) : null}
       </p>
