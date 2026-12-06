@@ -1,0 +1,28 @@
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+}
+.demo-states {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--ok-gap);
+}
+.demo-states .ok-state {
+  margin: 0;
+  max-width: none;
+}
+.demo-plain {
+  font:
+    17px / 1.5 Georgia,
+    serif;
+  max-width: 34rem;
+  margin: 15vh auto;
+  padding: 0 20px;
+}
+.demo-plain a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

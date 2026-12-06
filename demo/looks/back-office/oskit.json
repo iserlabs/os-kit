@@ -1,0 +1,141 @@
+{
+  "kit": "0.1.0",
+  "platform": {
+    "name": "Back Office Desk",
+    "short": "Back office",
+    "version": "0.1.0"
+  },
+  "preset": "back-office",
+  "needs": {
+    "outward": ["send", "pay"],
+    "roles": [
+      {
+        "id": "jake",
+        "name": "Jake",
+        "approves": true,
+        "money": true,
+        "logins": true,
+        "scope": "all",
+        "writes": true
+      },
+      {
+        "id": "team",
+        "name": "Team",
+        "approves": false,
+        "money": false,
+        "logins": false,
+        "scope": "all",
+        "writes": true
+      },
+      {
+        "id": "partner",
+        "name": "Partner house",
+        "approves": false,
+        "money": false,
+        "logins": false,
+        "scope": "shared",
+        "writes": false
+      }
+    ],
+    "words": {
+      "record": "item",
+      "records": "items",
+      "queue": "Approvals",
+      "approve": "Approve",
+      "sendBack": "Return with a note",
+      "decline": "Reject",
+      "knowledge": "Help"
+    },
+    "screens": [
+      {
+        "id": "happenings",
+        "label": "Events",
+        "path": "/happenings",
+        "group": "Work",
+        "recordType": "program",
+        "icon": "calendar",
+        "knowledge": [
+          "Each row is one program the house ran or will run, newest first.",
+          "Tap a row to open it beside the list. The list keeps its place.",
+          "Press j or k, or the arrows by the title, to move to the next or the one before.",
+          "The summary saves by itself. If someone else saved first, theirs shows and yours is kept."
+        ]
+      },
+      {
+        "id": "states",
+        "label": "States",
+        "path": "/states",
+        "group": "Kit",
+        "icon": "box",
+        "knowledge": [
+          "Every screen shows the same six cards when something is not ready.",
+          "Each card says what happened in plain words and gives one next step.",
+          "Nothing typed is lost when a card shows."
+        ]
+      }
+    ],
+    "recordTypes": {
+      "program": {
+        "one": "event",
+        "many": "events",
+        "title": "title",
+        "kind": "type",
+        "subtitle": ["start", "when"],
+        "view": "table",
+        "views": ["table", "cards"],
+        "groupBy": "start",
+        "filters": [
+          {
+            "key": "type",
+            "label": "Kind"
+          }
+        ],
+        "fields": [
+          {
+            "key": "title",
+            "label": "Title",
+            "kind": "text"
+          },
+          {
+            "key": "type",
+            "label": "Kind",
+            "kind": "text"
+          },
+          {
+            "key": "start",
+            "label": "Date",
+            "kind": "date",
+            "inList": true
+          },
+          {
+            "key": "when",
+            "label": "Time",
+            "kind": "text"
+          },
+          {
+            "key": "venue",
+            "label": "Where",
+            "kind": "text"
+          },
+          {
+            "key": "ticket",
+            "label": "Ticket",
+            "kind": "text",
+            "inList": true
+          },
+          {
+            "key": "presenter",
+            "label": "Host",
+            "kind": "text",
+            "wide": true
+          },
+          {
+            "key": "summary",
+            "label": "Summary, as published",
+            "kind": "longtext"
+          }
+        ]
+      }
+    }
+  }
+}

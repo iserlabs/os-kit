@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import { ALLOWANCES, checkSettings, DEFAULT_LOOK, defineOsKit, drift, PRESET_NAMES, PRESETS } from "./index";
+
+const base = { kit: "0.1.0", platform: { name: "Test Desk", short: "Test" } };
+
+describe("settings: defaults are the picked direction (Rail and record)", () => {
+  it("a file naming only the platform resolves to the d2 defaults", () => {
+    const s = defineOsKit(base);
+    expect(s.look.density).toBe("regular");
+    expect(s.look.motion).toBe("calm");
+    expect(s.look.rail).toBe("labels");
+    expect(s.look.recordPanel).toBe(DEFAULT_LOOK.recordPanel);
+    expect(s.needs.parts.feedback).toBe(true);
+    expect(s.needs.parts.approvalQueue).toBe(true);
+    expect(checkSettings(base)).toEqual([]);
+  });
+
+  it("a preset fills the look, and the file's own choices win over it", () => {
+    const s = defineOsKit({ ...base, preset: "back-office", look: { density: "regular" } });
+    expect(s.look.theme).toBe(PRESETS["back-office"].look.theme);
+    expect(s.look.density).toBe("regular");
+  });
+
+  it("ships three to four named presets, each passing its own check", () => {
+    expect(PRESET_NAMES.length).toBeGreaterThanOrEqual(3);
+    expect(PRESET_NAMES.length).toBeLessThanOrEqual(4);
+    for (const p of PRESET_NAMES) expect(checkSettings({ ...base, preset: p }), p).toEqual([]);
+  });
+});
+
+describe("settings: anything not on the allowance list, or past its limit, fails", () => {
+  it("an unknown key is refused by name", () => {
+    expect(checkSettings({ ...base, look: { glow: true } }).join("\n")).toMatch(/look\.glow is not on the allowance list/);
+    expect(checkSettings({ ...base, needs: { autoApproveUnder: 50 } }).join("\n")).toMatch(
+      /needs\.autoApproveUnder is not on the allowance list/,
+    );
+  });
+
+  it("a named choice outside its steps is refused, naming the steps", () => {
+    expect(checkSettings({ ...base, look: { density: "ultra" } }).join("\n")).toMatch(/density.*compact, regular, roomy/);
+    expect(checkSettings({ ...base, look: { motion: "wild" } }).join("\n")).toMatch(/motion.*still, calm, lively/);
+  });
+
+  it("a bounded number outside its range is refused", () => {
+    expect(checkSettings({ ...base, look: { recordPanel: 90 } }).join("\n")).toMatch(/recordPanel.*between/);
+  });
+
+  it("caps hold: extra rail links, screens, roles", () => {
+    const links = Array.from({ length: ALLOWANCES.railLinks.cap + 1 }, (_, i) => ({ label: `L${i}`, href: `/l${i}` }));
+    expect(checkSettings({ ...base, needs: { railLinks: links } }).join("\n")).toMatch(/railLinks.*at most/);
+  });
+
+  it("Feedback can never be switched off", () => {
+    expect(checkSettings({ ...base, needs: { parts: { feedback: false } } }).join("\n")).toMatch(/Feedback/);
+  });
+
+  it("the approval queue cannot be switched off where sends or payments exist", () => {
+    expect(checkSettings({ ...base, needs: { outward: ["send"], parts: { approvalQueue: false } } }).join("\n")).toMatch(/approval queue/i);
+    expect(checkSettings({ ...base, needs: { outward: [], parts: { approvalQueue: false } } })).toEqual([]);
+  });
+
+  it("fonts are self-hosted only, and never Inter, bare system-ui or Geist", () => {
+    const face = (family: string, src: string) => ({ family, files: [{ src, weight: "400" }], weight: 400, fallback: "sans-serif" });
+    const g = checkSettings({ ...base, look: { fonts: { text: face("Lora", "https://fonts.gstatic.com/s/lora.woff2") } } });
+    expect(g.join("\n")).toMatch(/self-hosted/);
+    const i = checkSettings({ ...base, look: { fonts: { text: face("Inter", "/fonts/inter.woff2") } } });
+    expect(i.join("\n")).toMatch(/Inter/);
+  });
+
+  it("every own screen carries a plain-words knowledge page", () => {
+    const s = { ...base, needs: { screens: [{ id: "rooms", label: "Rooms", path: "/rooms" }] } };
+    expect(checkSettings(s).join("\n")).toMatch(/rooms.*knowledge/i);
+  });
+
+  it("brand colors must still read: dark text on a light accent fails", () => {
+    const r = checkSettings({ ...base, look: { colors: { accent: "#f4d35e", onAccent: "#ffffff" } } });
+    expect(r.join("\n")).toMatch(/onAccent on accent/);
+  });
+
+  it("a dark or both theme needs a dark palette", () => {
+    expect(checkSettings({ ...base, look: { theme: "both" } }).join("\n")).toMatch(/dark palette/);
+  });
+});
+
+describe("settings: drift is visible", () => {
+  it("lists every choice that differs from the default, with where it came from", () => {
+    const d = drift(defineOsKit({ ...base, preset: "sangha", look: { density: "compact" } }));
+    expect(d.find((x) => x.key === "look.density")).toMatchObject({ value: "compact", from: "platform" });
+    expect(d.some((x) => x.from === "preset sangha")).toBe(true);
+  });
+});

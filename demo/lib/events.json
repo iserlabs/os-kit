@@ -1,0 +1,103 @@
+[
+  {
+    "slug": "gardance",
+    "title": "Gardance: A Site-Specific Contemporary Dance Performance",
+    "type": "Dance performance",
+    "start": "2026-09-27",
+    "t1": "16:30",
+    "t2": "17:00",
+    "presenter": "Hosted by 90 North and Perry Lawson Fine Art",
+    "venue": "The Sculpture Garden and Courtyard",
+    "price": "$20",
+    "summary": "An immersive contemporary dance performance choreographed especially for the Sculpture Garden by dancer Campbell Ives, with live harp accompaniment by Bec El-Saleh."
+  },
+  {
+    "slug": "sculpture-in-the-courtyard-reception",
+    "title": "Sculpture in the Courtyard: Reception",
+    "type": "Reception",
+    "start": "2026-09-27",
+    "t1": "17:00",
+    "t2": "19:00",
+    "presenter": "Hosted by Perry Lawson Fine Art",
+    "venue": "The Courtyard",
+    "free": true,
+    "rsvp": true,
+    "summary": "The reception for Sculpture in the Courtyard, celebrating works by Jerry Atkins, Miguel Horn and James Tyler."
+  },
+  {
+    "slug": "an-evening-with-venerable-sooseong",
+    "title": "An Evening with Venerable SooSeong",
+    "type": "Talk",
+    "start": "2026-10-15",
+    "t1": "18:00",
+    "t2": "19:30",
+    "presenter": "Hosted by 90 North with the Bodhicitta Sangha",
+    "rsvp": true,
+    "summary": "Venerable SooSeong, a Zen monk of the Jogye Order of Korean Buddhism and Buddhist Chaplain at West Point, shares practical insights on mindfulness and how to cultivate peace of mind and a joyful heart in daily life, followed by Q&A."
+  },
+  {
+    "slug": "artist-talk-ben-schonzeit-a-world-elsewhere",
+    "title": "Artist Talk: Ben Schonzeit, A World Elsewhere",
+    "type": "Artist talk",
+    "start": "2026-10-10",
+    "t1": "15:00",
+    "t2": "16:00",
+    "presenter": "Hosted by Perry Lawson Fine Art",
+    "rsvp": true,
+    "summary": "An artist talk with Ben Schonzeit, an American painter, sculptor, and multidisciplinary artist based in New York City."
+  },
+  {
+    "slug": "opening-reception-ben-schonzeit-a-world-elsewhere",
+    "title": "Opening Reception: Ben Schonzeit, A World Elsewhere",
+    "type": "Opening reception",
+    "start": "2026-09-19",
+    "t1": "15:00",
+    "t2": "17:00",
+    "presenter": "Hosted by Perry Lawson Fine Art",
+    "summary": "The opening reception of Ben Schonzeit: A World Elsewhere, chronicling the visual culture of his native New York City through painting, collage, photography, drawing, and sculpture."
+  },
+  {
+    "slug": "malino-family-band-concert-in-the-courtyard",
+    "title": "Malino Family Band: Concert in the Courtyard",
+    "type": "Concert",
+    "start": "2026-08-16",
+    "t1": "14:00",
+    "t2": "15:00",
+    "venue": "The Courtyard",
+    "free": true,
+    "summary": "John Malino, his daughter Sarah, and son Buster perform a mix of beloved classics, folk favorites and a few original songs of their own."
+  },
+  {
+    "slug": "gel-plate-printmaking-workshop",
+    "title": "Gel Plate Printmaking Workshop with Artist John Rosis",
+    "type": "Workshop",
+    "start": "2026-04-09",
+    "t1": "18:00",
+    "t2": "20:00",
+    "venue": "The Studio",
+    "price": "$50",
+    "summary": "A hands-on gel plate printmaking workshop with artist and educator John Rosis in The Studio. No prior experience needed."
+  },
+  {
+    "slug": "timeless-melodies-concert",
+    "title": "Timeless Melodies Concert with LuGene & Kenneth Bé",
+    "type": "Concert",
+    "start": "2026-03-01",
+    "t1": "16:00",
+    "t2": "17:00",
+    "presenter": "Hosted by 90 North",
+    "soldOut": true,
+    "summary": "Rockland Renaissance, featuring LuGene and Kenneth Bé, brings the Renaissance, Medieval, and Baroque eras to life on reproductions of period instruments."
+  },
+  {
+    "slug": "caleb-weintraub-artist-talk",
+    "title": "Artist Talk: Caleb Weintraub, Both Sides of the Mirror",
+    "type": "Artist talk",
+    "start": "2026-02-28",
+    "t1": "15:00",
+    "t2": "16:00",
+    "presenter": "Hosted by Perry Lawson Fine Art",
+    "venue": "The Studio",
+    "summary": "Caleb Weintraub discusses his inspiration, background and process, and answers questions from the audience."
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "name": "os-kit-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 4410",
+    "build": "next build",
+    "start": "next start -p 4410",
+    "check": "node ../bin/os-kit.mjs check looks/90n && node ../bin/os-kit.mjs check looks/bodhicitta && node ../bin/os-kit.mjs check looks/back-office"
+  },
+  "dependencies": {
+    "@iserlabs/os-kit": "workspace:*",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,12 @@
+Every font in this folder is licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). Each is self-hosted; none is loaded from a font service.
+
+- Archivo: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+- EB Garamond: Copyright 2017 The EB Garamond Project Authors (https://github.com/octaviopardo/EBGaramond12)
+- Cardo: Copyright 2002-2011 David J. Perry
+- Public Sans: Copyright 2015 The Public Sans Project Authors (https://github.com/uswds/public-sans)
+- Schibsted Grotesk: Copyright 2023 The Schibsted-Grotesk Project Authors (https://github.com/schibsted/schibsted-grotesk)
+- Atkinson Hyperlegible: Copyright 2020 Braille Institute of America, Inc.
+- Figtree: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+
+The full license text: https://openfontlicense.org/open-font-license-official-text/

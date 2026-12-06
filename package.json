@@ -1,0 +1,59 @@
+{
+  "name": "@iserlabs/os-kit",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "license": "MIT",
+  "description": "The shared kit for every signed-in web platform (client Desks and ops apps): Rail and record, one settings file per platform with written allowances.",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "os-kit": "./bin/os-kit.mjs"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./settings": "./src/settings/index.ts",
+    "./core": "./src/core/index.ts",
+    "./react": "./src/react/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./os-kit.css": "./src/css/os-kit.css",
+    "./fonts/*": "./fonts/*"
+  },
+  "files": [
+    "bin",
+    "src",
+    "fonts",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "check:demo": "node bin/os-kit.mjs check demo/looks/90n && node bin/os-kit.mjs check demo/looks/bodhicitta && node bin/os-kit.mjs check demo/looks/back-office"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0"
+  },
+  "dependencies": {
+    "@iserlabs/web-kit": "github:iserlabs/web-kit#d63afb3277670555ce7a5ba28ac25232b27fb74f",
+    "culori": "^4.0.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/culori": "^4.0.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "fast-check": "^4.11.0",
+    "jsdom": "^31.0.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
