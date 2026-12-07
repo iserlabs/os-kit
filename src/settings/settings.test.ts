@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import * as A from "./allowances";
 import { ALLOWANCES, checkSettings, DEFAULT_LOOK, defineOsKit, drift, PRESET_NAMES, PRESETS } from "./index";
 
-const base = { kit: "0.1.0", platform: { name: "Test Desk", short: "Test" } };
+const base = { kit: "0.2.0", platform: { name: "Test Desk", short: "Test" } };
 
 describe("settings: defaults are the picked direction (Rail and record)", () => {
   it("a file naming only the platform resolves to the d2 defaults", () => {

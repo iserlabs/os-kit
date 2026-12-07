@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createUndoWindow, UNDO_MS } from "../core/timing";
+import { createUndoWindow } from "../core/timing";
+import { UNDO_MS } from "../settings/allowances";
 import type { UndoOffer } from "./context";
 
 type Entry = { n: number; offer: UndoOffer; win: ReturnType<typeof createUndoWindow> };

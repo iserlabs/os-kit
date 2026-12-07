@@ -4,7 +4,7 @@ import type { Face, ListView, Look } from "./types";
 /**
  * Named starting points. A new client starts from the nearest preset and adjusts inside the
  * allowances. Each preset is a full set of choices (palette and faces included) and passes the
- * same check every platform does.
+ * same check every platform does. `for` says who it suits; what it chooses is read from `look`.
  */
 
 const face = (family: string, src: string, weight: string, use: number, fallback: Face["fallback"], more: string[] = []): Face => ({
@@ -19,7 +19,7 @@ export type Preset = { label: string; for: string; look: Look; listView: ListVie
 export const PRESETS = {
   gallery: {
     label: "Gallery",
-    for: "An arts venue or gallery: white walls, quiet brand color, generous type, hairline cards.",
+    for: "An arts venue or gallery",
     listView: "cards",
     look: {
       ...DEFAULT_LOOK,
@@ -51,7 +51,7 @@ export const PRESETS = {
   },
   sangha: {
     label: "Sangha",
-    for: "A community or practice center: calm and roomy, round corners, a deep rail, unhurried type.",
+    for: "A community or practice center",
     listView: "cards",
     look: {
       ...DEFAULT_LOOK,
@@ -97,7 +97,7 @@ export const PRESETS = {
   },
   "back-office": {
     label: "Back office",
-    for: "An operations team working all day: dense rows, square corners, a dark screen, icons in the rail, a table.",
+    for: "An operations team working all day",
     listView: "table",
     look: {
       ...DEFAULT_LOOK,
@@ -158,7 +158,7 @@ export const PRESETS = {
   },
   field: {
     label: "Field",
-    for: "A crew on phones between jobs: big type, round corners, lifted cards, a bold color, livelier motion.",
+    for: "A crew on phones between jobs",
     listView: "cards",
     look: {
       ...DEFAULT_LOOK,

@@ -29,7 +29,7 @@ before leaving with unsaved work) and `motion/tokens` (durations and curves).
 ## Use it on a platform
 
 ```
-pnpm add github:iserlabs/os-kit#v0.1.0
+pnpm add github:iserlabs/os-kit#v0.2.0
 ```
 
 1) List it in `transpilePackages` (`@iserlabs/os-kit`, `@iserlabs/web-kit`) in `next.config`.
@@ -53,7 +53,7 @@ expectNoDirectOutwardCalls({ root: "src", senders: [/resend\.emails\.send/, /str
 
 ```json
 {
-  "kit": "0.1.0",
+  "kit": "0.2.0",
   "platform": { "name": "Bodhicitta OS", "short": "Bodhicitta", "timeZone": "America/New_York" },
   "preset": "sangha",
   "look": { "colors": { "accent": "#6e2a28", "onAccent": "#fffdf8" } },
@@ -80,7 +80,7 @@ limit, fails `os-kit check`.
 |---|---|---|---|
 | look.fonts | Type pairing: a face for titles and a face for text | self-hosted .woff2 under the platform's own folder; never Inter, bare system-ui, Geist, Roboto, Arial | EB Garamond titles, Archivo text |
 | look.typeScale | How big each heading step is over the last | tight (1.125), regular (1.2), generous (1.25) | regular |
-| look.density | How tightly rows and panes are packed | compact, regular, roomy; tap targets stay 44px on all three | regular |
+| look.density | How tightly rows and panes are packed | compact, regular, roomy; tap targets stay 44px on every density | regular |
 | look.radius | Corner rounding | square (0), crisp (4/6px), soft (8/14px), round (12/20px) | soft |
 | look.surfaces | How cards sit on the page | flat, hairline, shadow | flat |
 | look.accent | How much the brand color is used | quiet, balanced, bold | balanced |
@@ -89,7 +89,7 @@ limit, fails `os-kit check`.
 | look.theme | Light, dark, or both following the device | light, dark, both; dark or both needs a dark palette that passes contrast | light |
 | look.rail | How the left menu shows | labels, icons-labels, collapsible | labels |
 | look.recordPanel | Share of the work area the open record takes on a wide screen | 55 to 78 percent | 70 percent |
-| look.colors / look.dark | Brand colors (16 named tokens) | text 4.5:1 on its background, focus ring 3:1, checked per palette | 90 North Desk tokens |
+| look.colors / look.dark | Brand colors (17 named tokens) | text 4.5:1 on its background, focus ring 3:1, checked per palette | 90 North Desk tokens |
 | needs.outward | Whether the platform sends or pays at all | send, pay, or none | send and pay |
 | needs.parts | Optional parts switched off by name | houseSwitcher, search, stepper, undoStrip, autosave, approvalQueue; Feedback and Knowledge never; approvalQueue never while the platform sends or pays | all on |
 | needs.railLinks | Extra rail links beyond the platform's screens | at most 4 | none |
@@ -139,10 +139,10 @@ A new client starts from the nearest preset and adjusts inside the allowances.
 
 | Preset | For | Choices |
 |---|---|---|
-| gallery | An arts venue or gallery | generous type, crisp corners, hairline cards, quiet accent, fine icons; EB Garamond and Archivo |
-| sangha | A community or practice center | roomy, generous type, round corners, a deep rail; Cardo and Public Sans |
-| back-office | An operations team all day | compact, tight type, square, dark, bold accent, icons in the rail, a table, still motion; Schibsted Grotesk and Atkinson Hyperlegible |
-| field | A crew on phones | roomy, generous type, round, lifted cards, bold accent and icons, lively motion, folding rail; Figtree |
+| gallery | An arts venue or gallery | type scale generous, radius crisp, surfaces hairline, accent quiet, icons fine, record panel 72%; EB Garamond and Archivo |
+| sangha | A community or practice center | type scale generous, density roomy, radius round, icons fine, record panel 66%; Cardo and Public Sans |
+| back-office | An operations team working all day | type scale tight, density compact, radius square, surfaces hairline, accent bold, motion still, theme dark, rail icons-labels, record panel 60%; Schibsted Grotesk and Atkinson Hyperlegible |
+| field | A crew on phones between jobs | type scale generous, density roomy, radius round, surfaces shadow, accent bold, icons bold, motion lively, rail collapsible, record panel 64%; Figtree |
 
 ## Proof
 

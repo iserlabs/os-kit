@@ -341,7 +341,7 @@ describe("the code pass: waits, failures and races", () => {
   });
 
   it("a person with no role sees no screens in the menu", () => {
-    const roles = defineRoles([{ id: "jake", name: "Jake", approves: true, money: true, logins: true, scope: "all", writes: true }]);
+    const roles = defineRoles([{ id: "jake", name: "Jake", approves: true, money: true, logins: true, writes: true }]);
     render(
       <OsShell
         settings={settings}

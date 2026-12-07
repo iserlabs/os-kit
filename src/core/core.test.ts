@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { UNDO_MS } from "../settings/allowances";
 import {
   createApprovalQueue,
   createDebouncer,
@@ -15,7 +16,6 @@ import {
   recordFromSearch,
   searchWithRecord,
   stepId,
-  UNDO_MS,
 } from "./index";
 
 const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
@@ -123,9 +123,9 @@ describe("autosave: one save model, a stale save is refused and shown", () => {
 
 describe("roles: one place a role is decided", () => {
   const roles = defineRoles([
-    { id: "arabela", name: "Arabela", approves: false, money: true, logins: false, scope: "all", writes: true },
-    { id: "robin", name: "Robin", approves: true, money: true, logins: true, scope: "all", writes: true },
-    { id: "kathie", name: "Kathie", approves: false, money: false, logins: false, scope: "shared", writes: false },
+    { id: "arabela", name: "Arabela", approves: false, money: true, logins: false, writes: true },
+    { id: "robin", name: "Robin", approves: true, money: true, logins: true, writes: true },
+    { id: "kathie", name: "Kathie", approves: false, money: false, logins: false, writes: false },
   ]);
   it("everyone sees a new feature from day one unless it touches money or logins", () => {
     expect(roles.sees("kathie", { touches: [] })).toBe(true);
@@ -143,8 +143,8 @@ describe("roles: one place a role is decided", () => {
 
 describe("approval queue: every send and every payment waits for a tap, any size", () => {
   const roles = defineRoles([
-    { id: "jake", name: "Jake", approves: true, money: true, logins: true, scope: "all", writes: true },
-    { id: "arabela", name: "Arabela", approves: false, money: true, logins: false, scope: "all", writes: true },
+    { id: "jake", name: "Jake", approves: true, money: true, logins: true, writes: true },
+    { id: "arabela", name: "Arabela", approves: false, money: true, logins: false, writes: true },
   ]);
   const setup = () => {
     const sent: unknown[] = [];

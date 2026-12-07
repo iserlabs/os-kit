@@ -5,8 +5,8 @@
  *   check [dir] [--public <dir>]   oskit.json against the allowance list and its limits, contrast per
  *                                  palette, self-hosted faces (files present), knowledge pages; prints
  *                                  every choice that differs from the default and where it came from
- *   allowances                     the allowance list as a table (allowance, limit, default)
- *   presets                        the named presets and what each is for
+ *   allowances                     the allowance list as a table (the README holds this exact table)
+ *   presets                        the named presets and what each chooses (the README holds this exact table)
  *   fonts <public-dir>             copies the kit's self-hosted faces into <public-dir>/fonts
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
@@ -61,6 +61,7 @@ function check(dir) {
     if (errs.length === 0) {
       const d = S.drift(s);
       say(`os-kit check ${file}`);
+      if (s.kit !== S.KIT_VERSION) say(`  kit: oskit.json says ${s.kit}, the installed kit is ${S.KIT_VERSION}`);
       say(`  preset: ${s.preset ?? "none (the picked direction's defaults)"}`);
       say(d.length ? `  ${d.length} choice(s) differ from the default:` : "  every choice is the default");
       for (const x of d) say(`    ${x.key.padEnd(18)} ${x.value.padEnd(14)} from ${x.from}`);
@@ -78,12 +79,10 @@ switch (cmd) {
     process.exit(check(positional(1) ?? "."));
     break;
   case "allowances":
-    say("| Allowance | What it changes | Limit | Default |");
-    say("|---|---|---|---|");
-    for (const a of S.ALLOWANCE_TABLE) say(`| ${a.key} | ${a.what} | ${a.limit} | ${a.default} |`);
+    say(S.allowancesMarkdown());
     break;
   case "presets":
-    for (const [k, p] of Object.entries(S.PRESETS)) say(`${k.padEnd(12)} ${p.label}: ${p.for}`);
+    say(S.presetsMarkdown());
     break;
   case "fonts": {
     const to = positional(1);

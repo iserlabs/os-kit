@@ -2,8 +2,9 @@
 
 import { useUnsavedWork } from "@iserlabs/web-kit/desk/unsaved";
 import { useEffect, useId, useRef, useState } from "react";
-import { createDebouncer, createSaveTracker, SAVE_DELAY_MS } from "../core/timing";
+import { createDebouncer, createSaveTracker } from "../core/timing";
 import type { createKnownVersions, SaveResult } from "../core/versions";
+import { SAVE_DELAY_MS } from "../settings/allowances";
 import type { Field } from "../settings/types";
 import { useOsKit } from "./context";
 import { timeNow } from "./format";
