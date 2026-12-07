@@ -99,8 +99,8 @@ export function palettesShown(look: Look): { name: string; palette: Palette }[] 
   return look.theme === "dark" ? dark : look.theme === "both" ? [light, ...dark] : [light];
 }
 
-/** Problems with the resolved look, in plain words. Used by the check and by the matrix test. */
-export function lookProblems(look: Look): string[] {
+/** Problems with the resolved look, in plain words. */
+function lookProblems(look: Look): string[] {
   const errs: string[] = [];
   for (const [role, f] of Object.entries(look.fonts)) {
     if (!f || typeof f.family !== "string" || !f.family.trim()) {
@@ -128,7 +128,7 @@ export function lookProblems(look: Look): string[] {
   return errs;
 }
 
-export function needsProblems(needs: Needs): string[] {
+function needsProblems(needs: Needs): string[] {
   const errs: string[] = [];
   const A = ALLOWANCES;
   for (const o of needs.outward) oneOf(o, OUTWARD, "needs.outward", errs);

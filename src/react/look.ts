@@ -12,11 +12,11 @@ import type { Look, OsKitSettings } from "../settings/types";
 
 const px = (n: number) => `${Math.round(n * 100) / 100}px`;
 
-export const paletteVars = (p: Palette): Record<string, string> =>
+const paletteVars = (p: Palette): Record<string, string> =>
   Object.fromEntries(Object.entries(resolvePalette(p)).map(([k, v]) => [cssVar(k), v]));
 
 /** Font sizes on the type scale, never under the 13px text floor. */
-export function typeSizes(look: Look) {
+function typeSizes(look: Look) {
   const r = TYPE_RATIO[look.typeScale];
   const base = DENSITY[look.density].base;
   const step = (n: number) => base * r ** n;

@@ -35,7 +35,7 @@ export const resolvePalette = (p: Palette): Required<Palette> => ({ ...p, focus:
 type Pair = [PaletteKey, PaletteKey, number, string];
 
 /** Text pairs every palette must pass: [text, background, minimum ratio, what it is]. */
-export const TEXT_PAIRS: Pair[] = [
+const TEXT_PAIRS: Pair[] = [
   ["ink", "ground", 4.5, "body text on the page"],
   ["ink", "surface", 4.5, "body text on cards and the list"],
   ["ink", "tint", 4.5, "the open row's text"],
@@ -54,7 +54,7 @@ export const TEXT_PAIRS: Pair[] = [
 ];
 
 /** Non-text pairs (focus rings) need 3:1 against what they sit on. */
-export const RING_PAIRS: Pair[] = [
+const RING_PAIRS: Pair[] = [
   ["focus", "ground", 3, "the focus ring on the page"],
   ["focus", "surface", 3, "the focus ring on cards"],
   ["railInk", "rail", 3, "the focus ring in the menu"],

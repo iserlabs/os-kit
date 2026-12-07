@@ -46,7 +46,6 @@ export const STEPS = {
   theme: ["light", "dark", "both"],
   rail: ["labels", "icons-labels", "collapsible"],
 } as const;
-export type Choice = keyof typeof STEPS;
 export const CHOICES = names(STEPS);
 /** Every key under `look` that is a single value (the choices plus the record width). */
 export const LOOK_VALUES = [...CHOICES, "recordPanel"] as const;
@@ -81,7 +80,7 @@ export const DEFAULT_PARTS = {
   knowledge: true,
 };
 export const LOCKED_PARTS = ["feedback", "knowledge"] as const;
-export const OPTIONAL_PARTS = names(DEFAULT_PARTS).filter((k) => !(LOCKED_PARTS as readonly string[]).includes(k));
+const OPTIONAL_PARTS = names(DEFAULT_PARTS).filter((k) => !(LOCKED_PARTS as readonly string[]).includes(k));
 
 // ------------------------------------------------------------------ fixed rules (not allowances: they never move)
 /** The smallest tap target on any density, phone or desk. */
@@ -129,7 +128,6 @@ export const ALLOWANCES = {
   roles: { cap: 8 },
   wordLength: { max: 32 },
   knowledgeLines: { min: 2, max: 8, lineMax: 160 },
-  motionMs: { min: UI_MIN_MS, max: UI_MAX_MS },
 } as const;
 
 // ------------------------------------------------------------------ defaults
@@ -269,7 +267,7 @@ export const ALLOWANCE_TABLE: { key: string; what: string; limit: string; defaul
   {
     key: "needs.roles",
     what: "Role names and what each may do",
-    limit: `at most ${ALLOWANCES.roles.cap}; money and logins only where marked`,
+    limit: `at most ${ALLOWANCES.roles.cap}; money and logins only where marked; a screen that touches either needs roles declared`,
     default: "none (the platform's one role file decides)",
   },
   {

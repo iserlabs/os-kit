@@ -1,7 +1,7 @@
 import type { IconName } from "../settings/types";
 
 /** The kit's named icons: line drawings on a 24px grid. The line weight is the platform's icon style (--ok-icon-stroke). */
-const PATHS: Record<IconName | "up" | "down" | "search" | "menu" | "close" | "feedback" | "back" | "collapse" | "check", string> = {
+const PATHS: Record<IconName | "up" | "down" | "search" | "menu" | "close" | "feedback" | "back" | "collapse", string> = {
   today: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5M8 14h3",
   list: "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   calendar: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5",
@@ -22,7 +22,6 @@ const PATHS: Record<IconName | "up" | "down" | "search" | "menu" | "close" | "fe
   feedback: "M4 5h16v11H9l-5 4z",
   back: "M15 5l-7 7 7 7",
   collapse: "M15 5l-7 7 7 7M20 5v14",
-  check: "M5 12.5l4.5 4.5L19 7.5",
 };
 export type KitIcon = keyof typeof PATHS;
 

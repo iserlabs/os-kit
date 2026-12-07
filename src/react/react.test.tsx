@@ -304,6 +304,7 @@ describe("the code pass: waits, failures and races", () => {
   });
 
   it("two saves sent before the first comes back are never a false clash", async () => {
+    vi.useFakeTimers();
     const store = createVersionedStore(Object.fromEntries(rows.map((r) => [r.id, r])));
     const slow = (id: string, patch: Partial<(typeof rows)[number]>, against: number) =>
       new Promise<Awaited<ReturnType<typeof store.save>>>((ok) => setTimeout(() => ok(store.save(id, against, patch, "Arabela")), 20));
@@ -314,7 +315,7 @@ describe("the code pass: waits, failures and races", () => {
     fireEvent.change(box, { target: { value: "One two" } });
     fireEvent.blur(box);
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 80));
+      await vi.advanceTimersByTimeAsync(100);
     });
     expect(screen.queryByText(/Someone else saved/)).toBeNull();
     expect((await store.read("p3"))?.value.summary).toBe("One two");

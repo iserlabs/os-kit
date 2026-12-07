@@ -2,8 +2,8 @@ import { useSyncExternalStore } from "react";
 import { BREAKPOINTS } from "../settings/allowances";
 
 /** The stylesheet's @media widths come from the same BREAKPOINTS (a test keeps them equal). */
-export const PHONE_QUERY = `(max-width: ${BREAKPOINTS.phone}px)`;
-export const TABLET_QUERY = `(max-width: ${BREAKPOINTS.tablet}px)`;
+const PHONE_QUERY = `(max-width: ${BREAKPOINTS.phone}px)`;
+const TABLET_QUERY = `(max-width: ${BREAKPOINTS.tablet}px)`;
 
 export const isPhone = () => window.matchMedia(PHONE_QUERY).matches;
 export const isTablet = () => window.matchMedia(TABLET_QUERY).matches;

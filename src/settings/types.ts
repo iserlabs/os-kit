@@ -6,15 +6,6 @@ import type { Palette } from "./palette";
 export type { Palette, PaletteKey } from "./palette";
 
 type Chosen = { [K in keyof typeof STEPS]: (typeof STEPS)[K][number] };
-export type TypeScale = Chosen["typeScale"];
-export type Density = Chosen["density"];
-export type Radius = Chosen["radius"];
-export type Surfaces = Chosen["surfaces"];
-export type AccentUse = Chosen["accent"];
-export type IconStyle = Chosen["icons"];
-export type MotionLevel = Chosen["motion"];
-export type Theme = Chosen["theme"];
-export type RailStyle = Chosen["rail"];
 export type ListView = (typeof VIEWS)[number];
 export type IconName = (typeof ICON_NAMES)[number];
 
@@ -32,7 +23,6 @@ export type Look = Chosen & {
 export type Outward = (typeof OUTWARD)[number];
 export type Part = keyof typeof DEFAULT_PARTS;
 export type LockedPart = (typeof LOCKED_PARTS)[number];
-export type OptionalPart = Exclude<Part, LockedPart>;
 
 export type FieldKind = (typeof FIELD_KINDS)[number];
 export type Field = {
