@@ -1,6 +1,6 @@
 "use client";
 
-import { createVersionedStore, defineRoles, mainKey } from "@iserlabs/os-kit/core";
+import { createVersionedStore, mainKey } from "@iserlabs/os-kit/core";
 import {
   KnowledgeScreen,
   type LinkLike,
@@ -55,7 +55,6 @@ export function Demo(p: Props) {
   const look = LOOKS[p.look];
   const { settings } = look;
   const router = useRouter();
-  const roles = useMemo(() => defineRoles(settings.needs.roles), [settings]);
   const person = p.as === "team" ? { name: "Team", role: "team" } : { name: "Jake", role: "jake" };
   const partner = p.house === "partner";
   const houseNow = partner ? look.houses[1] : look.houses[0];
@@ -210,7 +209,6 @@ export function Demo(p: Props) {
       settings={settings}
       current={p.screen}
       person={person}
-      roles={roles}
       houses={houses}
       house={houseNow?.id}
       base={base}

@@ -69,6 +69,11 @@ export function AutosaveField<R extends Row>({
       res = { ok: false, reason: "refused", message: e instanceof Error ? e.message : "the save did not reach the server" };
     }
     tracker.current.finish(text, res.ok);
+    if (res.ok) known.raise({ [row.id]: res.version });
+    else if (res.reason === "stale") {
+      known.markStale();
+      known.adopt({ [row.id]: res.version });
+    }
     if (!res.ok) {
       setStatus({ kind: "idle" });
       setFailed(res.reason === "stale" ? "someone else saved first" : res.message);

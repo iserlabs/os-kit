@@ -30,6 +30,8 @@ export type KitContext = {
   offerUndo: (o: UndoOffer) => void;
   /** Whether the person using the screen may do this (decided by the one role file). */
   can: (act: Act) => boolean;
+  /** Whether the person using the screen may see this screen at all (money and logins screens are for the roles that handle them). */
+  sees: (screen: { touches?: readonly ("money" | "logins")[] }) => boolean;
   /** Prefix of every screen path; the kit's own screens are at `${base}/queue` and `${base}/knowledge`. */
   base: string;
   /** True on a phone, where the record opens over the list. */

@@ -14,7 +14,7 @@ type Notice = { sentence: string };
  * newest; Undo takes back the newest. While the pointer or focus is on the strip, every clock
  * waits, then each gets a fresh window (the Bodhicitta planner's undo-strip behavior). A commit
  * that fails puts the change back and says so until it is closed. Leaving the page while a change
- * still waits asks first. When the platform switched the strip off (`enabled` false), every offer
+ * still waits asks first, and if the whole shell goes away first the change is not made (it is put back). When the platform switched the strip off (`enabled` false), every offer
  * is committed at once and nothing is shown.
  */
 export function useUndoHost(undoWord: string, enabled: boolean) {
@@ -87,16 +87,17 @@ export function useUndoHost(undoWord: string, enabled: boolean) {
     for (const e of entries.current) e.win.release();
   }, []);
 
-  /* Unmount (the screen goes away inside the app): what was waiting goes ahead. */
+  /* Unmount (the shell goes away inside the app): a decision still inside its six seconds is not
+     made. A Yes stays waiting in the queue and an Archive puts the row back, so nothing moves
+     money or deletes without its full window, and nothing is lost: the list shows it again. */
   useEffect(
     () => () => {
-      const left = entries.current.splice(0);
-      for (const e of left) {
+      for (const e of entries.current.splice(0)) {
         e.win.cancel();
-        void run(e.offer);
+        if (e.offer.commit) e.offer.restore?.();
       }
     },
-    [run],
+    [],
   );
 
   /* Closing the tab or leaving the site while a change waits: the browser asks first. */

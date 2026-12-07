@@ -22,17 +22,17 @@ export function KnowledgeNote({ page, ref }: { page: Pick<Screen, "label" | "kno
 }
 
 /** The kit's own features, each with its page. Platforms add theirs through oskit.json screens. */
-export function kitFeatures(words: Pick<Words, "queue" | "feedback" | "search" | "undo">): Feature[] {
+export function kitFeatures(words: Pick<Words, "queue" | "feedback" | "search" | "undo" | "approve" | "sendBack" | "decline">): Feature[] {
   return [
     {
       id: QUEUE_ID,
       title: words.queue,
       knowledge: [
         "Every message and every payment stops here before it goes anywhere.",
-        "Nothing goes out until the person who approves taps Yes, whatever the size.",
-        "Not like this sends it back with a note saying what to change.",
-        "No drops it. The record keeps a line saying who decided and when.",
-        `After a Yes you have ${spoken(UNDO_MS)} to tap ${words.undo} before it goes.`,
+        `Nothing goes out until the person who approves taps ${words.approve}, whatever the size.`,
+        `${words.sendBack} sends it back with a note saying what to change.`,
+        `${words.decline} drops it. The record keeps a line saying who decided and when.`,
+        `After ${words.approve} you have ${spoken(UNDO_MS)} to tap ${words.undo} before it goes.`,
       ],
     },
     {
@@ -68,9 +68,9 @@ export function kitFeatures(words: Pick<Words, "queue" | "feedback" | "search" |
 
 /** The Knowledge screen: every feature's plain-words page in one place. */
 export function KnowledgeScreen({ extra = [] }: { extra?: Feature[] }) {
-  const { settings } = useOsKit();
+  const { settings, sees } = useOsKit();
   const words = settings.needs.words;
-  const own: Feature[] = settings.needs.screens.map((s) => ({ id: s.id, title: s.label, knowledge: s.knowledge }));
+  const own: Feature[] = settings.needs.screens.filter(sees).map((s) => ({ id: s.id, title: s.label, knowledge: s.knowledge }));
   const all = [...own, ...kitFeatures(words).filter((f) => f.id !== QUEUE_ID || settings.needs.parts.approvalQueue), ...extra];
   return (
     <div className="ok-page">

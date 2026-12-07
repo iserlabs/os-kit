@@ -30,6 +30,8 @@ export type CustomList<R extends Row> = {
   noun: [string, string];
   knowledge: string[];
   row: (row: R) => ReactNode;
+  /** A heading to list this row under; rows with "" sit at the top with no heading. Rows of one group should be next to each other. */
+  group?: (row: R) => string;
   record: (row: R, nav: RecordNav) => ReactNode;
 };
 
@@ -97,7 +99,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
 
   const listFields = type?.fields.filter((f) => f.inList && f.key !== type.title) ?? [];
   const groupBy = type?.groupBy;
-  const groupOf = groupBy ? (r: R) => monthOf(String(r[groupBy] ?? "")) : null;
+  const groupOf = custom?.group ?? (groupBy ? (r: R) => monthOf(String(r[groupBy] ?? "")) : null);
   const text = useCallback(
     (r: R) => (type ? type.fields.map((f) => formatValue(f, r[f.key])).join(" ") : Object.values(r).join(" ")),
     [type],
@@ -120,12 +122,13 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
   );
   const chains = useRef(new Map<string, Promise<unknown>>());
   const save = props.save;
-  /* Saves of one record go one at a time, each against the newest version this screen knows, so a
-     second save made before the first came back is never a false "someone else saved first". */
+  /* Saves of one record go one at a time. Each goes against the version the field sent, or a newer
+     one this screen has learned since, so a second save made before the first came back is never a
+     false "someone else saved first". */
   const saveAndKeep = useMemo<SaveFn<R> | undefined>(
     () =>
       save
-        ? (id, patch) => {
+        ? (id, patch, against) => {
             const mark = (p: (k: string, v: string) => SaveProblem) =>
               setProblems((all) => {
                 const next = { ...all };
@@ -136,7 +139,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
             const next = prev.then(async (): Promise<SaveResult<R>> => {
               let res: SaveResult<R>;
               try {
-                res = await save(id, patch, known.get(id));
+                res = await save(id, patch, Math.max(against, known.get(id)));
               } catch (e) {
                 res = { ok: false, reason: "refused", message: e instanceof Error ? e.message : "the save did not reach the server" };
               }

@@ -3,8 +3,8 @@
 import { UnsavedContext, useUnsavedRegistry } from "@iserlabs/web-kit/desk/unsaved";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isField, keyAction } from "../core/keys";
-import type { Act, Roles } from "../core/roles";
-import { KNOWLEDGE_ID, QUEUE_ID } from "../settings/allowances";
+import { type Act, defineRoles, type Roles } from "../core/roles";
+import { isRailHref, KNOWLEDGE_ID, QUEUE_ID } from "../settings/allowances";
 import type { IconName, OsKitSettings } from "../settings/types";
 import { type KitContext, type LinkLike, OsKitContext, PlainLink } from "./context";
 import { MAIN_ID } from "./dom";
@@ -23,7 +23,7 @@ export type OsShellProps = {
   /** The screen showing now: a platform screen id, or the kit's own (QUEUE_ID, KNOWLEDGE_ID). */
   current: string;
   person: Person;
-  /** The one role file. When given, screens that touch money or logins show only to roles that may, and the queue asks it who approves. */
+  /** Only to override the roles in oskit.json (`needs.roles`), which the shell reads itself so screens and actions always agree. */
   roles?: Roles;
   houses?: House[];
   house?: string;
@@ -45,21 +45,14 @@ type RailItem = { id: string; label: string; href: string; group?: string; icon:
 const railKey = (settings: OsKitSettings) => `ok-rail-collapsed:${scopeId(settings)}`;
 
 export function OsShell(props: OsShellProps) {
-  const {
-    settings,
-    current,
-    person,
-    roles,
-    houses = [],
-    house,
-    base = "",
-    signOutHref,
-    counts = {},
-    jump = [],
-    onFeedback,
-    children,
-  } = props;
+  const { settings, current, person, houses = [], house, base = "", signOutHref, counts = {}, jump = [], onFeedback, children } = props;
   const Link = props.Link ?? PlainLink;
+  const roles = useMemo(() => props.roles ?? defineRoles(settings.needs.roles), [props.roles, settings]);
+  const sees = useCallback(
+    (screen: { touches?: readonly ("money" | "logins")[] }) =>
+      roles.list().length === 0 ? !screen.touches?.length : roles.sees(person.role, screen),
+    [roles, person.role],
+  );
   const words = settings.needs.words;
   const parts = settings.needs.parts;
   const phone = usePhone();
@@ -83,21 +76,23 @@ export function OsShell(props: OsShellProps) {
 
   const items = useMemo<RailItem[]>(() => {
     const own: RailItem[] = settings.needs.screens
-      .filter((s) => !roles || roles.sees(person.role, s))
+      .filter(sees)
       .map((s) => ({ id: s.id, label: s.label, href: base + s.path, group: s.group, icon: s.icon ?? "list", count: counts[s.id] }));
     const queue: RailItem[] = parts.approvalQueue
       ? [{ id: QUEUE_ID, label: words.queue, href: `${base}/${QUEUE_ID}`, icon: "queue", count: counts[QUEUE_ID] }]
       : [];
-    const extra: RailItem[] = settings.needs.railLinks.map((l, i) => ({
-      id: `link-${i}`,
-      label: l.label,
-      href: l.href.startsWith("/") ? base + l.href : l.href,
-      group: l.group,
-      icon: l.icon ?? "document",
-      external: !l.href.startsWith("/"),
-    }));
+    const extra: RailItem[] = settings.needs.railLinks
+      .filter((l) => isRailHref(l.href))
+      .map((l, i) => ({
+        id: `link-${i}`,
+        label: l.label,
+        href: l.href.startsWith("/") ? base + l.href : l.href,
+        group: l.group,
+        icon: l.icon ?? "document",
+        external: !l.href.startsWith("/"),
+      }));
     return [...queue, ...own, ...extra];
-  }, [settings, roles, person.role, base, counts, parts.approvalQueue, words.queue]);
+  }, [settings, sees, base, counts, parts.approvalQueue, words.queue]);
 
   const targets = useMemo<JumpTarget[]>(
     () => [
@@ -149,8 +144,11 @@ export function OsShell(props: OsShellProps) {
     else closeSheet();
   };
 
-  const can = useCallback((act: Act) => (roles ? roles.can(person.role, act) : false), [roles, person.role]);
-  const ctx = useMemo<KitContext>(() => ({ settings, Link, offerUndo, can, base, phone }), [settings, Link, offerUndo, can, base, phone]);
+  const can = useCallback((act: Act) => roles.can(person.role, act), [roles, person.role]);
+  const ctx = useMemo<KitContext>(
+    () => ({ settings, Link, offerUndo, can, sees, base, phone }),
+    [settings, Link, offerUndo, can, sees, base, phone],
+  );
   const attrs = lookAttrs(settings.look);
   const version = settings.platform.version;
   const groups = groupItems(items);

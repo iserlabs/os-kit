@@ -12,3 +12,4 @@
 - Breakpoints (`BREAKPOINTS`), timings and the text floor are constants in `allowances.ts`; `os-kit.css` repeats the two @media widths and a test keeps them equal.
 - Version: `package.json` is the one place; settings read it for `kit`. Version 0.2.0 changed the public API (no root export, `outlet(kind, name, deliver)`, async `QueueStore` with `claim`, `QueueScreen` without `canApprove`).
 - Commands that run `pnpm test|build|typecheck|lint` are placed by the router (often on the box); run the demo build locally with `node demo/node_modules/next/dist/bin/next build` when the screenshots need it.
+- The shell builds roles from `needs.roles` (one source); a `roles` prop only overrides. A payment needs the `money` permission to be seen or decided. Rail links are `/path` or `https://` only (settings and shell both refuse the rest).
