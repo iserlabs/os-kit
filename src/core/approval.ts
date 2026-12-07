@@ -87,8 +87,7 @@ export function createApprovalQueue(options: Options) {
   const { roles } = options;
   const store = options.store ?? memoryQueueStore();
   const now = options.now ?? (() => new Date());
-  let n = 0;
-  const newId = options.newId ?? (() => `w${Date.now().toString(36)}${(n++).toString(36)}`);
+  const newId = options.newId ?? (() => crypto.randomUUID());
   const delivers = new Map<string, (payload: unknown) => Promise<unknown>>();
   /* Outlets are declared once, at start-up; the first request or decision closes the list. */
   let started = false;
@@ -120,6 +119,7 @@ export function createApprovalQueue(options: Options) {
     if (!item) throw new Error("That request is not in the queue.");
     if (!DECISIONS.includes(decision)) throw new Error(`"${String(decision)}" is not a decision. The three are ${DECISIONS.join(", ")}.`);
     if (!roles.can(actor, "approve")) throw new Error(`${roles.displayName(actor)} cannot approve sends or payments.`);
+    if (item.kind === "pay" && !roles.can(actor, "money")) throw new Error(`${roles.displayName(actor)} cannot decide on payments.`);
     const decided = { decidedBy: actor, decidedAt: now().toISOString() };
     const current = async () => (await store.get(id)) as WaitingItem;
     if (decision === "no") {
@@ -137,7 +137,15 @@ export function createApprovalQueue(options: Options) {
     try {
       await deliver(item.payload);
     } catch (e) {
-      await store.claim(id, "sending", "failed", { error: e instanceof Error ? e.message : String(e) });
+      const error = e instanceof Error ? e.message : String(e);
+      try {
+        await store.claim(id, "sending", "failed", { error });
+      } catch (writeError) {
+        throw new Error(
+          `It did not go out (${error}), and the queue could not record that (${writeError instanceof Error ? writeError.message : String(writeError)}). It stays marked sending; check before sending it again.`,
+          { cause: e },
+        );
+      }
       return current();
     }
     try {
@@ -150,10 +158,18 @@ export function createApprovalQueue(options: Options) {
     return current();
   };
 
+  /* A person who may not handle money never sees payments, in any list. */
+  const visibleTo = (actor: string | undefined) => (i: WaitingItem) => !actor || i.kind !== "pay" || roles.can(actor, "money");
+  const listed = async (statuses: Status[], actor?: string) =>
+    (await store.list()).filter((i) => statuses.includes(i.status) && visibleTo(actor)(i));
+
   return {
     outlet,
     decide,
-    waiting: async () => (await store.list()).filter((i) => i.status === "waiting"),
+    /** What waits for a tap. Pass the person asking, and payments are left out unless their role handles money. */
+    waiting: (actor?: string) => listed(["waiting"], actor),
+    /** Items a person must look at: stuck while sending (the app stopped mid-delivery) or failed. Never sent again by itself. */
+    needsAttention: (actor?: string) => listed(["sending", "failed"], actor),
     get: async (id: string) => (await store.get(id)) ?? null,
   };
 }
