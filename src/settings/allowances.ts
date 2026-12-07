@@ -1,4 +1,3 @@
-import { UI_DEFAULT_MS, UI_MAX_MS, UI_MIN_MS } from "@iserlabs/web-kit/motion/tokens";
 import type { Look, Needs, Palette, Words } from "./types";
 
 /**
@@ -28,6 +27,10 @@ export const DENSITY = {
   roomy: { base: 17, rowY: 12, rowX: 14, gap: 16, pad: 32 },
 } as const;
 export const RADIUS = { square: [0, 0], crisp: [4, 6], soft: [8, 14], round: [12, 20] } as const;
+/** web-kit's motion band (motion/tokens), copied so settings run under Node without web-kit; a test compares them. */
+export const UI_MIN_MS = 150;
+export const UI_DEFAULT_MS = 200;
+export const UI_MAX_MS = 250;
 /** Motion levels, all inside web-kit's 150 to 250 ms band. `rise` is how far a record travels as it enters. */
 export const MOTION = {
   still: { ms: UI_MIN_MS, rise: 0, scale: 1 },

@@ -14,8 +14,6 @@ import { register } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const emitWarning = process.emitWarning;
-process.emitWarning = (w, ...rest) => (String(w).includes("stripTypeScriptTypes") ? undefined : emitWarning.call(process, w, ...rest));
 register("./hooks.mjs", import.meta.url);
 const KIT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const S = await import("../src/settings/index.ts");

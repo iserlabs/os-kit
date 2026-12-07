@@ -1,4 +1,6 @@
+import { UI_DEFAULT_MS, UI_MAX_MS, UI_MIN_MS } from "@iserlabs/web-kit/motion/tokens";
 import { describe, expect, it } from "vitest";
+import * as A from "./allowances";
 import { ALLOWANCES, checkSettings, DEFAULT_LOOK, defineOsKit, drift, PRESET_NAMES, PRESETS } from "./index";
 
 const base = { kit: "0.1.0", platform: { name: "Test Desk", short: "Test" } };
@@ -92,5 +94,11 @@ describe("settings: drift is visible", () => {
     const d = drift(defineOsKit({ ...base, preset: "sangha", look: { density: "compact" } }));
     expect(d.find((x) => x.key === "look.density")).toMatchObject({ value: "compact", from: "platform" });
     expect(d.some((x) => x.from === "preset sangha")).toBe(true);
+  });
+});
+
+describe("settings: the motion band is web-kit's", () => {
+  it("the three numbers copied into settings equal web-kit's motion tokens", () => {
+    expect([A.UI_MIN_MS, A.UI_DEFAULT_MS, A.UI_MAX_MS]).toEqual([UI_MIN_MS, UI_DEFAULT_MS, UI_MAX_MS]);
   });
 });

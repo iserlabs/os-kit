@@ -1,13 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const CLI = join(import.meta.dirname, "os-kit.mjs");
-const run = (args) => {
+const KIT = join(import.meta.dirname, "..");
+const CLI = join(KIT, "bin", "os-kit.mjs");
+const run = (args, cli = CLI) => {
   try {
-    return { code: 0, out: execFileSync("node", [CLI, ...args], { encoding: "utf8" }) };
+    return { code: 0, out: execFileSync("node", [cli, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }) };
   } catch (e) {
     return { code: e.status, out: String(e.stdout) };
   }
@@ -35,6 +36,14 @@ describe("os-kit check", () => {
     const r = run(["check", platform({ platform: { name: "A Desk", short: "A" } }, false)]);
     expect(r.code).toBe(1);
     expect(r.out).toMatch(/no public folder|is not in/);
+  });
+  it("runs from a copy of the kit in a folder with any name, and prints no warnings", () => {
+    const copy = join(mkdtempSync(join(tmpdir(), "oskit-copy-")), "renamed-kit");
+    for (const part of ["bin", "src", "package.json"]) cpSync(join(KIT, part), join(copy, part), { recursive: true });
+    symlinkSync(join(KIT, "node_modules"), join(copy, "node_modules"));
+    const r = run(["allowances"], join(copy, "bin", "os-kit.mjs"));
+    expect(r.code).toBe(0);
+    expect(r.out).toMatch(/\| look\.density \|/);
   });
   it("prints the allowance table", () => {
     const r = run(["allowances"]);

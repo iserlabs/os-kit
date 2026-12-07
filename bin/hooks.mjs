@@ -1,18 +1,20 @@
-// Lets the CLI load the kit's TypeScript source on Node 24 (types stripped natively), the same way
-// site-kit's CLI does: extensionless relative imports resolve to .ts or /index.ts, JSON imports as JSON.
-// web-kit (a dependency, also TypeScript source) is stripped the same way.
+// Lets Node load the kit's TypeScript source (types stripped natively, Node 24): extensionless relative
+// imports resolve to .ts or /index.ts, JSON imports as JSON. Node refuses to strip types inside
+// node_modules, which is where a platform installs the kit, so the kit's own files are stripped here.
 import { existsSync, readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { fileURLToPath } from "node:url";
 
-// The type-stripping warning is expected here; keep the tool's output to its own lines.
+// This hook runs in its own thread, so the filter lives here and nowhere else.
 const emitWarning = process.emitWarning;
 process.emitWarning = (w, ...rest) => (String(w).includes("stripTypeScriptTypes") ? undefined : emitWarning.call(process, w, ...rest));
 
-const OURS = (u) => u.includes("/os-kit/") || u.includes("/@iserlabs/web-kit/") || u.includes("/web-kit/src/");
+/** The kit's own folder, whatever it is called and wherever it is cloned or installed. */
+const KIT_ROOT = new URL("../", import.meta.url).href;
+const ours = (url) => url.startsWith(KIT_ROOT);
 
 export async function resolve(specifier, context, next) {
-  if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL && OURS(context.parentURL)) {
+  if ((specifier.startsWith("./") || specifier.startsWith("../")) && context.parentURL && ours(context.parentURL)) {
     if (specifier.endsWith(".json")) {
       const r = await next(specifier, context);
       return { ...r, importAttributes: { type: "json" } };
@@ -28,7 +30,7 @@ export async function resolve(specifier, context, next) {
 }
 
 export async function load(url, context, next) {
-  if (url.startsWith("file:") && url.endsWith(".ts") && OURS(url)) {
+  if (url.endsWith(".ts") && ours(url)) {
     const source = stripTypeScriptTypes(readFileSync(fileURLToPath(url), "utf8"), { mode: "strip" });
     return { format: "module", source, shortCircuit: true };
   }
