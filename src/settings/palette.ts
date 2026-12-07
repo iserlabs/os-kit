@@ -1,4 +1,5 @@
 import { parse, wcagContrast } from "culori";
+import type { Look } from "./types";
 
 /** The 90 North Desk tokens as shown on the picked board. Its keys are THE list of palette tokens. */
 export const DEFAULT_COLORS = {
@@ -76,4 +77,11 @@ export function paletteProblems(p: Palette, name: string): string[] {
     if (r < min) out.push(`${name}: ${t} on ${bg} is ${r.toFixed(2)}:1, needs ${min}:1 (${what})`);
   }
   return out;
+}
+
+/** The palettes a look shows: the page's own, then (theme both) the dark one for dark devices. */
+export function palettesShown(look: Look): { name: string; palette: Palette }[] {
+  const light = { name: "look.colors", palette: look.colors };
+  const dark = look.dark ? [{ name: "look.dark", palette: look.dark }] : [];
+  return look.theme === "dark" ? dark : look.theme === "both" ? [light, ...dark] : [light];
 }

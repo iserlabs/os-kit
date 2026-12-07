@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { UI_DEFAULT_MS, UI_MAX_MS, UI_MIN_MS } from "@iserlabs/web-kit/motion/tokens";
 import { describe, expect, it } from "vitest";
 import * as A from "./allowances";
 import { ALLOWANCES, checkSettings, DEFAULT_LOOK, defineOsKit, drift, PRESET_NAMES, PRESETS } from "./index";
+import { palettesShown } from "./palette";
 
 const base = { kit: "0.2.0", platform: { name: "Test Desk", short: "Test" } };
 
@@ -100,5 +102,42 @@ describe("settings: drift is visible", () => {
 describe("settings: the motion band is web-kit's", () => {
   it("the three numbers copied into settings equal web-kit's motion tokens", () => {
     expect([A.UI_MIN_MS, A.UI_DEFAULT_MS, A.UI_MAX_MS]).toEqual([UI_MIN_MS, UI_DEFAULT_MS, UI_MAX_MS]);
+  });
+});
+
+describe("rail links go only to a path or a secure address", () => {
+  it("the check names a link that does not, including a protocol-relative one", () => {
+    for (const href of ["javascript:alert(1)", "//evil.example/x", "http://plain.example", "mailto:a@b.c", ""]) {
+      expect(checkSettings({ ...base, needs: { railLinks: [{ label: "Bad", href }] } }).join("\n"), href).toMatch(/railLinks\[0\]\.href/);
+    }
+    expect(
+      checkSettings({
+        ...base,
+        needs: {
+          railLinks: [
+            { label: "A", href: "/a" },
+            { label: "B", href: "https://b.example/x" },
+          ],
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it("resolving settings refuses one too, so a platform cannot skip the check", () => {
+    expect(() => defineOsKit({ ...base, needs: { railLinks: [{ label: "Bad", href: "javascript:alert(1)" }] } })).toThrow(
+      /rail link "Bad"/,
+    );
+  });
+});
+
+describe("palettesShown lives with the palette, so browser code never imports the validator", () => {
+  it("names the page palette, then the dark one for a theme that has both", () => {
+    const look = defineOsKit({ ...base, preset: "back-office" }).look;
+    expect(palettesShown(look).map((p) => p.name)).toEqual(["look.dark"]);
+    expect(palettesShown(defineOsKit(base).look).map((p) => p.name)).toEqual(["look.colors"]);
+  });
+
+  it("the look code does not import the check", () => {
+    expect(readFileSync(new URL("../react/look.ts", import.meta.url), "utf8")).not.toMatch(/settings\/check/);
   });
 });

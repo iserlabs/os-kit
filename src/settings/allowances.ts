@@ -83,6 +83,9 @@ export const LOCKED_PARTS = ["feedback", "knowledge"] as const;
 const OPTIONAL_PARTS = names(DEFAULT_PARTS).filter((k) => !(LOCKED_PARTS as readonly string[]).includes(k));
 
 // ------------------------------------------------------------------ fixed rules (not allowances: they never move)
+/** A rail link goes to a path on the platform (`/x`, never `//host`) or to a secure address (`https://...`). Nothing else may be a menu link. */
+export const isRailHref = (href: unknown): href is string => typeof href === "string" && /^(\/(?!\/)|https:\/\/\S)/.test(href);
+
 /** The smallest tap target on any density, phone or desk. */
 export const TAP_MIN = 44;
 /** The smallest text on any type scale, in px. */

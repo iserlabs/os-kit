@@ -1,7 +1,6 @@
 import { easings, toCss } from "@iserlabs/web-kit/motion/tokens";
 import { DENSITY, ICON_STROKE, MOTION, RADIUS, TAP_MIN, TEXT_FLOOR, TYPE_RATIO } from "../settings/allowances";
-import { palettesShown } from "../settings/check";
-import { cssVar, type Palette, resolvePalette } from "../settings/palette";
+import { cssVar, type Palette, palettesShown, resolvePalette } from "../settings/palette";
 import type { Look, OsKitSettings } from "../settings/types";
 
 /**

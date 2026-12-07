@@ -1,5 +1,5 @@
 import pkg from "../../package.json";
-import { DEFAULT_LOOK, DEFAULT_NEEDS, DEFAULT_TIME_ZONE, LOOK_VALUES } from "./allowances";
+import { DEFAULT_LOOK, DEFAULT_NEEDS, DEFAULT_TIME_ZONE, isRailHref, LOOK_VALUES } from "./allowances";
 import { PRESET_NAMES, PRESETS, type PresetName } from "./presets";
 import type { Look, Needs, OsKitInput, OsKitSettings } from "./types";
 
@@ -43,6 +43,9 @@ export function defineOsKit(input: OsKitInput): OsKitSettings {
     sources["look.dark"] = "platform";
   }
   const n = input.needs ?? {};
+  for (const l of n.railLinks ?? [])
+    if (!isRailHref(l?.href))
+      throw new Error(`defineOsKit: rail link "${l?.label}" must go to a path starting with / or an address starting with https://`);
   const needs: Needs = {
     outward: n.outward ?? DEFAULT_NEEDS.outward,
     parts: { ...DEFAULT_NEEDS.parts, ...n.parts },

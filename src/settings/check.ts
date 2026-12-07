@@ -6,6 +6,7 @@ import {
   DEFAULT_PARTS,
   FIELD_KINDS,
   ICON_NAMES,
+  isRailHref,
   KNOWLEDGE_ID,
   LOCKED_PARTS,
   LOOK_VALUES,
@@ -15,10 +16,10 @@ import {
   VIEWS,
   WORD_KEYS,
 } from "./allowances";
-import { PALETTE_KEYS, paletteProblems } from "./palette";
+import { PALETTE_KEYS, paletteProblems, palettesShown } from "./palette";
 import { PRESET_NAMES } from "./presets";
 import { defineOsKit } from "./resolve";
-import type { Look, Needs, OsKitInput, Palette } from "./types";
+import type { Look, Needs, OsKitInput } from "./types";
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -92,13 +93,6 @@ const SLUG = /^[a-z][a-z0-9-]{0,31}$/;
 /** Characters that would break out of the quoted family name or the url() in the generated @font-face. */
 const UNSAFE_IN_CSS = /["'()\\;{}]/;
 
-/** The palettes a look shows: the page's own, then (theme both) the dark one for dark devices. */
-export function palettesShown(look: Look): { name: string; palette: Palette }[] {
-  const light = { name: "look.colors", palette: look.colors };
-  const dark = look.dark ? [{ name: "look.dark", palette: look.dark }] : [];
-  return look.theme === "dark" ? dark : look.theme === "both" ? [light, ...dark] : [light];
-}
-
 /** Problems with the resolved look, in plain words. */
 function lookProblems(look: Look): string[] {
   const errs: string[] = [];
@@ -142,7 +136,6 @@ function needsProblems(needs: Needs): string[] {
   needs.railLinks.forEach((l, i) => {
     if (!l.label?.trim() || l.label.length > A.wordLength.max)
       errs.push(`needs.railLinks[${i}].label must be 1 to ${A.wordLength.max} characters`);
-    if (!/^(\/|https:\/\/)/.test(l.href ?? "")) errs.push(`needs.railLinks[${i}].href must start with / or https://`);
     if (l.icon !== undefined) oneOf(l.icon, ICON_NAMES, `needs.railLinks[${i}].icon`, errs);
   });
   if (needs.screens.length > A.screens.cap) errs.push(`needs.screens: at most ${A.screens.cap} own screens (has ${needs.screens.length})`);
@@ -223,6 +216,11 @@ export function checkSettings(raw: unknown): string[] {
     errs.push(`preset "${String(raw.preset)}" is not a preset; choose one of ${PRESET_NAMES.join(", ")}`);
   const look = isObj(raw.look) ? raw.look : {};
   for (const k of CHOICES) oneOf(look[k], STEPS[k], `look.${k}`, errs);
+  if (errs.length) return errs;
+  const links = isObj(raw.needs) && Array.isArray(raw.needs.railLinks) ? raw.needs.railLinks : [];
+  links.forEach((l: unknown, i: number) => {
+    if (!isRailHref(isObj(l) ? l.href : undefined)) errs.push(`needs.railLinks[${i}].href must start with / or https://`);
+  });
   if (errs.length) return errs;
   const s = defineOsKit(raw as OsKitInput);
   return [...lookProblems(s.look), ...needsProblems(s.needs)];
