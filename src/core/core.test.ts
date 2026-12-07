@@ -149,8 +149,8 @@ describe("approval queue: every send and every payment waits for a tap, any size
   const setup = () => {
     const sent: unknown[] = [];
     const q = createApprovalQueue({ roles });
-    const newsletter = q.outlet("send", async (p: { to: string; body: string }) => void sent.push(p));
-    const refund = q.outlet("pay", async (p: { cents: number }) => void sent.push(p));
+    const newsletter = q.outlet("send", "newsletter", async (p: { to: string; body: string }) => void sent.push(p));
+    const refund = q.outlet("pay", "refund", async (p: { cents: number }) => void sent.push(p));
     return { q, newsletter, refund, sent };
   };
 
@@ -159,13 +159,13 @@ describe("approval queue: every send and every payment waits for a tap, any size
     const w = await refund.request({ cents: 1 }, { what: "Refund one cent", by: "arabela" });
     expect(w.status).toBe("waiting");
     expect(sent).toEqual([]);
-    expect(q.waiting().map((x) => x.id)).toEqual([w.id]);
+    expect((await q.waiting()).map((x) => x.id)).toEqual([w.id]);
   });
 
   it("an outlet hands back only `request`: the deliver function cannot be reached", () => {
     const { q, newsletter } = setup();
     expect(Object.keys(newsletter)).toEqual(["request"]);
-    expect(Object.keys(q).sort()).toEqual(["decide", "get", "outlet", "seal", "waiting"]);
+    expect(Object.keys(q).sort()).toEqual(["decide", "get", "outlet", "waiting"]);
     expect(JSON.stringify(q)).not.toMatch(/deliver/);
   });
 
@@ -177,7 +177,7 @@ describe("approval queue: every send and every payment waits for a tap, any size
     await q.decide(w.id, "yes", "jake");
     await q.decide(w.id, "yes", "jake");
     expect(sent).toHaveLength(1);
-    expect(q.get(w.id)?.status).toBe("sent");
+    expect((await q.get(w.id))?.status).toBe("sent");
   });
 
   it("'Not like this' sends it back with a note; 'No' drops it; neither sends", async () => {
@@ -186,8 +186,8 @@ describe("approval queue: every send and every payment waits for a tap, any size
     const b = await newsletter.request({ to: "list", body: "y" }, { what: "B", by: "arabela" });
     await q.decide(a.id, "send-back", "jake", "Change the date");
     await q.decide(b.id, "no", "jake");
-    expect(q.get(a.id)).toMatchObject({ status: "sent-back", note: "Change the date", decidedBy: "jake" });
-    expect(q.get(b.id)?.status).toBe("declined");
+    expect(await q.get(a.id)).toMatchObject({ status: "sent-back", note: "Change the date", decidedBy: "jake" });
+    expect((await q.get(b.id))?.status).toBe("declined");
     expect(sent).toEqual([]);
   });
 
@@ -197,39 +197,80 @@ describe("approval queue: every send and every payment waits for a tap, any size
     await expect(q.decide(w.id, "decline" as never, "jake")).rejects.toThrow(/not a decision/);
     await expect(q.decide(w.id, undefined as never, "jake")).rejects.toThrow(/not a decision/);
     expect(sent).toEqual([]);
-    expect(q.get(w.id)?.status).toBe("waiting");
+    expect((await q.get(w.id))?.status).toBe("waiting");
   });
 
-  it("once it went out it is marked sent, even if the first write of that fails", async () => {
+  it("two approvers tapping Yes together on a slow store deliver once", async () => {
     const base = memoryQueueStore();
-    let failOnce = true;
+    const slow = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const store = {
       ...base,
-      update: async (id: string, patch: Parameters<typeof base.update>[1]) => {
-        if (patch.status === "sent" && failOnce) {
-          failOnce = false;
-          throw new Error("database blinked");
-        }
-        return base.update(id, patch);
+      get: async (id: string) => {
+        const item = await base.get(id);
+        await slow(10);
+        return item;
+      },
+      claim: async (...args: Parameters<typeof base.claim>) => {
+        await slow(5);
+        return base.claim(...args);
+      },
+    };
+    const roles2 = defineRoles([
+      { id: "jake", name: "Jake", approves: true, money: true, logins: true, writes: true },
+      { id: "sil", name: "Sil", approves: true, money: true, logins: false, writes: true },
+    ]);
+    const q = createApprovalQueue({ roles: roles2, store });
+    const sent: unknown[] = [];
+    const out = q.outlet("pay", "refund", async (p: unknown) => void sent.push(p));
+    const w = await out.request({ cents: 500 }, { what: "Refund", by: "jake", amountCents: 500 });
+    await Promise.all([q.decide(w.id, "yes", "jake"), q.decide(w.id, "yes", "sil")]);
+    expect(sent).toHaveLength(1);
+    expect((await q.get(w.id))?.status).toBe("sent");
+  });
+
+  it("a failed delivery is marked failed with its reason, and can be asked again", async () => {
+    const q = createApprovalQueue({ roles });
+    const out = q.outlet("send", "mail", async () => {
+      throw new Error("mail server down");
+    });
+    const w = await out.request({}, { what: "A", by: "arabela" });
+    expect(await q.decide(w.id, "yes", "jake")).toMatchObject({ status: "failed", error: "mail server down" });
+  });
+
+  it("when the write after delivery fails it is reported, never retried, and the item stays 'sending'", async () => {
+    const base = memoryQueueStore();
+    const store = {
+      ...base,
+      claim: async (id: string, from: Parameters<typeof base.claim>[1], to: Parameters<typeof base.claim>[2], patch?: object) => {
+        if (to === "sent") throw new Error("database blinked");
+        return base.claim(id, from, to, patch);
       },
     };
     const q = createApprovalQueue({ roles, store });
     const sent: unknown[] = [];
-    const out = q.outlet("send", async (p: unknown) => void sent.push(p));
+    const out = q.outlet("send", "mail", async (p: unknown) => void sent.push(p));
     const w = await out.request({ body: "x" }, { what: "A", by: "arabela" });
+    await expect(q.decide(w.id, "yes", "jake")).rejects.toThrow(/went out, but the queue could not record it/);
+    expect(sent).toHaveLength(1);
+    expect((await q.get(w.id))?.status).toBe("sending");
     await q.decide(w.id, "yes", "jake");
     expect(sent).toHaveLength(1);
-    expect(q.get(w.id)?.status).toBe("sent");
+  });
+
+  it("an outlet must be named and named once", () => {
+    const q = createApprovalQueue({ roles });
+    q.outlet("send", "mail", async () => {});
+    expect(() => q.outlet("send", "mail", async () => {})).toThrow(/twice/);
   });
 
   it("there is no size threshold: the options refuse one", () => {
     expect(() => createApprovalQueue({ roles, autoApproveUnder: 100 } as never)).toThrow(/every send and every payment/i);
   });
 
-  it("after seal() no new outlet can be added (outlets are declared in one file at start)", () => {
-    const { q } = setup();
-    q.seal();
-    expect(() => q.outlet("send", async () => {})).toThrow(/sealed/);
+  it("outlets are declared at start-up: the first request closes the list", async () => {
+    const { q, newsletter } = setup();
+    await newsletter.request({ to: "list", body: "x" }, { what: "A", by: "arabela" });
+    expect(() => q.outlet("send", "late", async () => {})).toThrow(/at start-up/);
   });
 });
 
