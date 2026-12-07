@@ -2,6 +2,7 @@
 
 import { matches } from "@iserlabs/web-kit/desk/list-search";
 import { forwardRef, useId, useMemo, useState } from "react";
+import { mainKey } from "../core/keys";
 import { Icon } from "./icons";
 
 export type JumpTarget = { label: string; hint?: string; href: string };
@@ -43,7 +44,7 @@ export const SearchJump = forwardRef<
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={open && hits[active] ? `${listId}-${active}` : undefined}
-        placeholder={`${label}  /`}
+        placeholder={`${label}  ${mainKey("search")}`}
         autoComplete="off"
         value={q}
         onChange={(e) => {
@@ -69,6 +70,7 @@ export const SearchJump = forwardRef<
       <div className="ok-jump-pop" hidden={!open}>
         <div id={listId} role="listbox" aria-label={label}>
           {hits.map((t, i) => (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the options are chosen from the search box, which owns the keyboard (arrows, Enter)
             <div
               key={t.href}
               tabIndex={-1}
@@ -78,7 +80,6 @@ export const SearchJump = forwardRef<
               className="ok-jump-hit"
               onPointerDown={(e) => e.preventDefault()}
               onClick={() => go(t)}
-              onKeyDown={() => {}}
             >
               <b>{t.label}</b>
               {t.hint ? <span>{t.hint}</span> : null}

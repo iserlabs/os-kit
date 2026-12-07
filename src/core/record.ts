@@ -15,8 +15,10 @@ export function stepId(ids: readonly string[], id: string | null, dir: -1 | 1): 
   return ids[i + dir] ?? null;
 }
 
-/** The URL holds the open record (`?record=`), so a link to it works and Back closes it. */
+/** The URL holds the open record (`?record=`), so a link to it works and Back closes it. A platform's server reads the same name. */
 export const RECORD_PARAM = "record";
+/** The URL holds the list's view (`?view=cards|table`), so a shared link shows the same list. */
+export const VIEW_PARAM = "view";
 
 export function recordFromSearch(search: string): string | null {
   const v = new URLSearchParams(search).get(RECORD_PARAM);

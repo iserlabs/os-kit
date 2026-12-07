@@ -1,5 +1,5 @@
 {
-  "kit": "0.1.0",
+  "kit": "0.2.0",
   "platform": {
     "name": "Back Office Desk",
     "short": "Back office",
@@ -15,7 +15,6 @@
         "approves": true,
         "money": true,
         "logins": true,
-        "scope": "all",
         "writes": true
       },
       {
@@ -24,7 +23,6 @@
         "approves": false,
         "money": false,
         "logins": false,
-        "scope": "all",
         "writes": true
       },
       {
@@ -33,7 +31,6 @@
         "approves": false,
         "money": false,
         "logins": false,
-        "scope": "shared",
         "writes": false
       }
     ],

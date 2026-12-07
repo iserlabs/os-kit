@@ -3,8 +3,7 @@
  * where it has run since the planner shipped. No React, so each rule is tested on its own.
  */
 
-export const UNDO_MS = 6000;
-export const SAVE_DELAY_MS = 800;
+import { SAVE_DELAY_MS, UNDO_MS } from "../settings/allowances";
 
 /** Runs `fn` once, `ms` after the last schedule(). flush() runs a waiting call now. */
 export function createDebouncer(fn: () => void, ms: number = SAVE_DELAY_MS) {

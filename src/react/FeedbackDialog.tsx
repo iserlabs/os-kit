@@ -28,6 +28,7 @@ export function FeedbackDialog({
     if (!open && d.open) d.close();
   }, [open]);
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes a dialog natively; the click only closes it from the backdrop.
     <dialog
       className="ok-dialog"
       ref={ref}
@@ -36,7 +37,6 @@ export function FeedbackDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) ref.current?.close();
       }}
-      onKeyDown={() => {}}
     >
       <form
         method="dialog"

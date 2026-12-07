@@ -1,6 +1,6 @@
 "use client";
 
-import { createVersionedStore, defineRoles } from "@iserlabs/os-kit/core";
+import { createVersionedStore, mainKey } from "@iserlabs/os-kit/core";
 import {
   KnowledgeScreen,
   type LinkLike,
@@ -11,12 +11,12 @@ import {
   type StateCardProps,
   type StateKind,
 } from "@iserlabs/os-kit/react";
-import type { ListView } from "@iserlabs/os-kit/settings";
+import { KNOWLEDGE_ID, QUEUE_ID } from "@iserlabs/os-kit/settings";
 import NextLink from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { lengthTest, PROGRAMS, type Program, QUEUE, SAMPLE_NOTE } from "@/lib/data";
-import { LOOKS, type LookId, type ScreenId } from "@/lib/looks";
+import { LOOKS, type LookId } from "@/lib/looks";
 
 const Link: LinkLike = ({ href, children, ...rest }) =>
   /^https?:/.test(href) ? (
@@ -42,9 +42,8 @@ const storeFor = (look: string) => {
 
 type Props = {
   look: LookId;
-  screen: ScreenId;
+  screen: string;
   record: string | null;
-  view: string | null;
   state: string | null;
   list: string | null;
   house: string | null;
@@ -56,7 +55,6 @@ export function Demo(p: Props) {
   const look = LOOKS[p.look];
   const { settings } = look;
   const router = useRouter();
-  const roles = useMemo(() => defineRoles(settings.needs.roles), [settings]);
   const person = p.as === "team" ? { name: "Team", role: "team" } : { name: "Jake", role: "jake" };
   const partner = p.house === "partner";
   const houseNow = partner ? look.houses[1] : look.houses[0];
@@ -92,7 +90,7 @@ export function Demo(p: Props) {
     empty: {
       kind: "empty",
       title: "Nothing open yet",
-      body: <p>Pick one on the left, or press j and k to move through the list.</p>,
+      body: <p>{`Pick one on the left, or press ${mainKey("next")} and ${mainKey("prev")} to move through the list.`}</p>,
       step: { label: "Back to the list", href: "?" },
     },
   };
@@ -128,7 +126,6 @@ export function Demo(p: Props) {
         recordType="program"
         rows={rows}
         initialOpen={p.record}
-        initialView={(p.view as ListView) ?? undefined}
         listState={p.list ? (listStates[p.list] ?? null) : null}
         recordState={p.state ? (recordStates[p.state] ?? null) : null}
         readOnly={
@@ -151,11 +148,10 @@ export function Demo(p: Props) {
         onArchive={() => {}}
       />
     );
-  } else if (p.screen === "queue") {
+  } else if (p.screen === QUEUE_ID) {
     body = (
       <QueueScreen
         items={QUEUE}
-        canApprove={roles.can(person.role, "approve")}
         approver="Jake"
         decide={() => {}}
         initialOpen={p.record}
@@ -163,12 +159,17 @@ export function Demo(p: Props) {
         recordHref={(r) => `${base}/happenings?record=${r.id}`}
       />
     );
-  } else if (p.screen === "knowledge") {
+  } else if (p.screen === KNOWLEDGE_ID) {
     body = <KnowledgeScreen />;
   } else {
     const kinds: [StateKind, string, string, string][] = [
       ["loading", `Loading ${words.records}`, "", "Read how this works"],
-      ["empty", "Nothing open yet", "Pick one on the left, or press j and k to move through the list.", `Open the first ${words.record}`],
+      [
+        "empty",
+        "Nothing open yet",
+        `Pick one on the left, or press ${mainKey("next")} and ${mainKey("prev")} to move through the list.`,
+        `Open the first ${words.record}`,
+      ],
       ["error", `The ${words.records} did not load`, "The record store did not answer. Nothing typed is lost.", "Try again"],
       [
         "readOnly",
@@ -208,7 +209,6 @@ export function Demo(p: Props) {
       settings={settings}
       current={p.screen}
       person={person}
-      roles={roles}
       houses={houses}
       house={houseNow?.id}
       base={base}

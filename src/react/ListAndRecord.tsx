@@ -2,19 +2,21 @@
 
 import { pinOpen, search, summarize, TOP } from "@iserlabs/web-kit/desk/list-search";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isField, keyAction } from "../core/keys";
-import { position, recordFromSearch, searchWithRecord, stepId } from "../core/record";
+import { isField, keyAction, mainKey } from "../core/keys";
+import { position, recordFromSearch, searchWithRecord, stepId, VIEW_PARAM } from "../core/record";
 import { createKnownVersions, type SaveResult } from "../core/versions";
 import type { Field, ListView, RecordType } from "../settings/types";
-import { AutosaveField, type SaveFn, type SaveProblem } from "./AutosaveField";
+import { AutosaveField, type Row, type SaveFn, type SaveProblem } from "./AutosaveField";
 import { useOsKit } from "./context";
-import { blankWords, formatValue, monthOf } from "./format";
+import { EDIT_ATTR, MENU_SELECTOR, OVERLAY_SELECTOR } from "./dom";
+import { blankWords, formatValue, linkHref, monthOf } from "./format";
 import { Icon } from "./icons";
 import { KnowledgeNote } from "./Knowledge";
+import { isPhone } from "./media";
 import { type NextStep, StateCard, type StateCardProps } from "./StateCard";
 import { setParam, useRecordInUrl, useSearch } from "./url";
 
-export type Row = { id: string } & Record<string, unknown>;
+export type { Row };
 
 export type RecordNav = {
   position: { index: number; total: number; label: string } | null;
@@ -22,14 +24,24 @@ export type RecordNav = {
   close: () => void;
 };
 
+/** A list that is not a declared record type: its own name, words, plain-words page and layout (the approval queue is one). */
+export type CustomList<R extends Row> = {
+  label: string;
+  noun: [string, string];
+  knowledge: string[];
+  row: (row: R) => ReactNode;
+  /** A heading to list this row under; rows with "" sit at the top with no heading. Rows of one group should be next to each other. */
+  group?: (row: R) => string;
+  record: (row: R, nav: RecordNav) => ReactNode;
+};
+
 export type ListAndRecordProps<R extends Row> = {
-  /** The screen this list is (its id finds its plain-words page). */
+  /** The screen this list is: a platform screen id (finds its heading and plain-words page), or any id for a custom list. */
   screen: string;
-  /** A record type declared in oskit.json; optional when renderRow and renderRecord are given. */
+  /** A record type declared in oskit.json. */
   recordType?: string;
   rows: R[];
   initialOpen?: string | null;
-  initialView?: ListView;
   /** Takes over the list pane: loading, empty, error, not allowed. */
   listState?: StateCardProps | null;
   /** Takes over the record pane. */
@@ -38,33 +50,28 @@ export type ListAndRecordProps<R extends Row> = {
   readOnly?: { title: string; body?: string; step: NextStep } | null;
   save?: SaveFn<R>;
   versions?: Record<string, number>;
-  /** Archive (a delete that can be undone for six seconds). Called only after the six seconds. */
+  /** Archive (a delete that can be undone for a moment). Called only after the Undo window. */
   onArchive?: (row: R) => void | Promise<void>;
-  renderRow?: (row: R) => ReactNode;
-  renderRecord?: (row: R, nav: RecordNav) => ReactNode;
-  /** Words for one and many, when no record type gives them. */
-  noun?: [string, string];
-  heading?: string;
-  /** Group rows under headings (month of a date field, by default from the record type's groupBy). */
-  groupOf?: (row: R) => string;
-  /** On a wide screen with nothing in the URL, open the first record (default true). */
-  openFirst?: boolean;
+  custom?: CustomList<R>;
 };
 
-const PHONE_QUERY = "(max-width: 759px)";
-
 export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
-  const { settings, words, phone, offerUndo, Link } = useOsKit();
+  const { settings, phone, offerUndo, Link } = useOsKit();
+  const words = settings.needs.words;
+  const { custom } = props;
   const screen = settings.needs.screens.find((s) => s.id === props.screen);
   const type: RecordType | undefined = props.recordType ? settings.needs.recordTypes[props.recordType] : undefined;
-  const noun: [string, string] = props.noun ?? (type ? [type.one, type.many] : [words.record, words.records]);
-  const heading = props.heading ?? screen?.label ?? noun[1];
+  const noun: [string, string] = custom?.noun ?? (type ? [type.one, type.many] : [words.record, words.records]);
+  const heading = custom?.label ?? screen?.label ?? noun[1];
+  const page = custom ?? screen;
+  const noteRef = useRef<HTMLDetailsElement>(null);
+  const openNote = () => noteRef.current?.setAttribute("open", "");
   const views: ListView[] = type?.views?.length ? type.views : [type?.view ?? "cards"];
-  const [view, setView] = useState<ListView>(
-    props.initialView && views.includes(props.initialView) ? props.initialView : (type?.view ?? "cards"),
-  );
   const [openId, open] = useRecordInUrl(props.initialOpen ?? null);
   const locSearch = useSearch();
+  const [picked, setPicked] = useState<ListView | null>(null);
+  const urlView = new URLSearchParams(locSearch).get(VIEW_PARAM);
+  const view = picked ?? views.find((v) => v === urlView) ?? type?.view ?? "cards";
   const [q, setQ] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [showAll, setShowAll] = useState(false);
@@ -92,7 +99,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
 
   const listFields = type?.fields.filter((f) => f.inList && f.key !== type.title) ?? [];
   const groupBy = type?.groupBy;
-  const groupOf = props.groupOf ?? (groupBy ? (r: R) => monthOf(String(r[groupBy] ?? "")) : null);
+  const groupOf = custom?.group ?? (groupBy ? (r: R) => monthOf(String(r[groupBy] ?? "")) : null);
   const text = useCallback(
     (r: R) => (type ? type.fields.map((f) => formatValue(f, r[f.key])).join(" ") : Object.values(r).join(" ")),
     [type],
@@ -115,12 +122,13 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
   );
   const chains = useRef(new Map<string, Promise<unknown>>());
   const save = props.save;
-  /* Saves of one record go one at a time, each against the newest version this screen knows, so a
-     second save made before the first came back is never a false "someone else saved first". */
+  /* Saves of one record go one at a time. Each goes against the version the field sent, or a newer
+     one this screen has learned since, so a second save made before the first came back is never a
+     false "someone else saved first". */
   const saveAndKeep = useMemo<SaveFn<R> | undefined>(
     () =>
       save
-        ? (id, patch) => {
+        ? (id, patch, against) => {
             const mark = (p: (k: string, v: string) => SaveProblem) =>
               setProblems((all) => {
                 const next = { ...all };
@@ -131,7 +139,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
             const next = prev.then(async (): Promise<SaveResult<R>> => {
               let res: SaveResult<R>;
               try {
-                res = await save(id, patch, known.get(id));
+                res = await save(id, patch, Math.max(against, known.get(id)));
               } catch (e) {
                 res = { ok: false, reason: "refused", message: e instanceof Error ? e.message : "the save did not reach the server" };
               }
@@ -181,13 +189,13 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
   /* Wide screens never sit on an empty pane: open the first record, and when the open one leaves
      the list (decided, archived, filtered out) open the one that took its place. */
   const lastIds = useRef<string[]>([]);
-  const wantFirst = props.openFirst !== false && !props.recordState && !props.listState;
+  const wantFirst = !props.recordState && !props.listState;
   const idKey = ids.join("\n");
   useEffect(() => {
     const ids = idKey ? idKey.split("\n") : [];
     const prev = lastIds.current;
     lastIds.current = ids;
-    if (!wantFirst || ids.length === 0 || window.matchMedia(PHONE_QUERY).matches) return;
+    if (!wantFirst || ids.length === 0 || isPhone()) return;
     if (!openId) {
       /* A record named in the address wins over "open the first" (it lands a moment later). */
       if (prev.length === 0 && !recordFromSearch(window.location.search)) open(ids[0] ?? null, "replace");
@@ -201,14 +209,14 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
   /* Keyboard: j/k and arrows step, e edits, Escape closes the record on a phone. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || (e.target as HTMLElement | null)?.closest?.("dialog, [role=combobox]")) return;
+      if (e.defaultPrevented || (e.target as HTMLElement | null)?.closest?.(OVERLAY_SELECTOR)) return;
       const a = keyAction({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, inField: isField(e.target) });
       if (a === "next" || a === "prev") {
-        if ((e.target as HTMLElement | null)?.closest?.(".ok-rail, .ok-sheet, .ok-topbar")) return;
+        if ((e.target as HTMLElement | null)?.closest?.(MENU_SELECTOR)) return;
         e.preventDefault();
         step(a === "next" ? 1 : -1);
       } else if (a === "edit" && openRow) {
-        const f = recordRef.current?.querySelector<HTMLElement>("[data-ok-edit]:not([readonly])");
+        const f = recordRef.current?.querySelector<HTMLElement>(`[${EDIT_ATTR}]:not([readonly])`);
         if (f) {
           e.preventDefault();
           f.focus();
@@ -278,15 +286,13 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
       aria-current={r.id === openId ? "true" : undefined}
       onClick={(e) => onRowClick(e, r.id)}
     >
-      {props.renderRow ? (
-        props.renderRow(r)
+      {custom ? (
+        custom.row(r)
       ) : (
         <>
           <b className="ok-row-title">{String(type ? (r[type.title] ?? "") : r.id)}</b>
           <span className="ok-row-meta">{listFields.map((f) => formatValue(f, r[f.key]) || blankWords(f)).join(" · ")}</span>
-          {Object.keys(problems).some((k) => k.startsWith(`${r.id}:`)) ? (
-            <span className="ok-row-flag">Not saved. Open it to see why.</span>
-          ) : null}
+          {Object.keys(problems).some((k) => k.startsWith(`${r.id}:`)) ? <span>Not saved. Open it to see why.</span> : null}
         </>
       )}
     </Link>
@@ -344,7 +350,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
                 setFilters({});
               },
             }
-          : { label: `Read how ${heading} works`, onClick: () => document.getElementById("ok-know")?.setAttribute("open", "") }
+          : { label: `Read how ${heading} works`, onClick: openNote }
       }
     />
   ) : (
@@ -394,7 +400,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
             </div>
           ) : null}
         </div>
-        {props.renderRecord ? null : (
+        {custom ? null : (
           <>
             {type?.kind ? <span className="ok-kind">{String(openRow[type.kind] ?? "")}</span> : null}
             <h2 className="ok-title" ref={titleRef} tabIndex={-1}>
@@ -414,8 +420,8 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
           </>
         )}
       </div>
-      {props.renderRecord ? (
-        props.renderRecord(openRow, nav)
+      {custom ? (
+        custom.record(openRow, nav)
       ) : (
         <DefaultRecord
           row={openRow}
@@ -428,17 +434,17 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
           onArchive={props.onArchive ? archive : undefined}
         />
       )}
-      {screen ? <KnowledgeNote screen={screen} /> : null}
+      {page ? <KnowledgeNote page={page} ref={noteRef} /> : null}
     </article>
   ) : phone ? null : (
     <StateCard
       kind="empty"
       title="Nothing open yet"
-      body={<p>Pick one on the left, or press j and k to move through the list.</p>}
+      body={<p>{`Pick one on the left, or press ${mainKey("next")} and ${mainKey("prev")} to move through the list.`}</p>}
       step={
         ids[0]
           ? { label: `Open the first ${noun[0]}`, onClick: () => open(ids[0] ?? null, "push") }
-          : { label: `Read how ${heading} works`, onClick: () => document.getElementById("ok-know")?.setAttribute("open", "") }
+          : { label: `Read how ${heading} works`, onClick: openNote }
       }
     />
   );
@@ -496,8 +502,8 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
                       value={v}
                       checked={view === v}
                       onChange={() => {
-                        setView(v);
-                        setParam("view", v);
+                        setPicked(v);
+                        setParam(VIEW_PARAM, v);
                       }}
                     />
                     <span>{v === "cards" ? "Cards" : "Table"}</span>
@@ -507,7 +513,7 @@ export function ListAndRecord<R extends Row>(props: ListAndRecordProps<R>) {
             ) : null}
           </div>
         )}
-        <div className="ok-list-body">{listBody}</div>
+        <div>{listBody}</div>
         {note && !props.listState ? (
           <p className="ok-list-note" role="status">
             {note}{" "}
@@ -575,7 +581,7 @@ function DefaultRecord<R extends Row>({
             readOnly={Boolean(readOnly) || Boolean(f.readOnly)}
           />
         ) : (
-          <div key={f.key} className="ok-field ok-field-long">
+          <div key={f.key} className="ok-field">
             <span className="ok-label">{f.label}</span>
             <p className="ok-longtext">{String(row[f.key] ?? "")}</p>
           </div>
@@ -594,12 +600,13 @@ function DefaultRecord<R extends Row>({
 
 function Fact({ field, value }: { field: Field; value: unknown }) {
   const shown = formatValue(field, value);
+  const link = field.kind === "link" && shown ? linkHref(shown) : null;
   return (
     <div className={field.wide ? "ok-fact ok-wide" : "ok-fact"}>
       <dt className="ok-label">{field.label}</dt>
       <dd className={shown ? "ok-fact-v" : "ok-fact-v ok-blank"}>
-        {field.kind === "link" && shown ? (
-          <a href={shown} rel="noopener">
+        {link ? (
+          <a href={link} rel="noopener">
             {shown}
           </a>
         ) : (

@@ -1,78 +1,30 @@
-/** The shape of one platform's resolved os-kit settings. Every choice here is on the allowance list in allowances.ts. */
+import type { DEFAULT_PARTS, DEFAULT_WORDS, FIELD_KINDS, ICON_NAMES, LOCKED_PARTS, OUTWARD, STEPS, VIEWS } from "./allowances";
+import type { Palette } from "./palette";
 
-export type TypeScale = "tight" | "regular" | "generous";
-export type Density = "compact" | "regular" | "roomy";
-export type Radius = "square" | "crisp" | "soft" | "round";
-export type Surfaces = "flat" | "hairline" | "shadow";
-export type AccentUse = "quiet" | "balanced" | "bold";
-export type IconStyle = "fine" | "regular" | "bold";
-export type MotionLevel = "still" | "calm" | "lively";
-export type Theme = "light" | "dark" | "both";
-export type RailStyle = "labels" | "icons-labels" | "collapsible";
-export type ListView = "cards" | "table";
-export const ICON_NAMES = [
-  "today",
-  "list",
-  "calendar",
-  "people",
-  "document",
-  "mail",
-  "queue",
-  "book",
-  "money",
-  "home",
-  "box",
-  "chart",
-] as const;
+/** The shape of one platform's resolved os-kit settings. Every choice here is on the allowance list in allowances.ts, which derives these types. */
+
+export type { Palette, PaletteKey } from "./palette";
+
+type Chosen = { [K in keyof typeof STEPS]: (typeof STEPS)[K][number] };
+export type ListView = (typeof VIEWS)[number];
 export type IconName = (typeof ICON_NAMES)[number];
-
-export type Palette = {
-  ground: string;
-  surface: string;
-  ink: string;
-  muted: string;
-  line: string;
-  accent: string;
-  onAccent: string;
-  tint: string;
-  rail: string;
-  railInk: string;
-  railMuted: string;
-  railOn: string;
-  danger: string;
-  ok: string;
-  toast: string;
-  onToast: string;
-  /** Focus ring on the work panes. Falls back to accent. */
-  focus?: string;
-};
 
 export type FontFile = { src: string; weight: string; style?: "normal" | "italic" };
 export type Face = { family: string; files: FontFile[]; weight: number; fallback: "serif" | "sans-serif" | "monospace" };
 
-export type Look = {
+export type Look = Chosen & {
   fonts: { display: Face; text: Face };
-  typeScale: TypeScale;
-  density: Density;
-  radius: Radius;
-  surfaces: Surfaces;
-  accent: AccentUse;
-  icons: IconStyle;
-  motion: MotionLevel;
-  theme: Theme;
-  rail: RailStyle;
   /** Share of the work area (list plus record) the open record takes on a wide screen, in percent. */
   recordPanel: number;
   colors: Palette;
   dark?: Palette;
 };
 
-export type Outward = "send" | "pay";
-export type OptionalPart = "houseSwitcher" | "search" | "stepper" | "undoStrip" | "autosave" | "approvalQueue";
-export type LockedPart = "feedback" | "knowledge";
-export type Part = OptionalPart | LockedPart;
+export type Outward = (typeof OUTWARD)[number];
+export type Part = keyof typeof DEFAULT_PARTS;
+export type LockedPart = (typeof LOCKED_PARTS)[number];
 
-export type FieldKind = "text" | "longtext" | "date" | "time" | "money" | "choice" | "count" | "person" | "link";
+export type FieldKind = (typeof FIELD_KINDS)[number];
 export type Field = {
   key: string;
   label: string;
@@ -95,6 +47,7 @@ export type RecordType = {
   view: ListView;
   views?: ListView[];
   filters?: { key: string; label: string }[];
+  /** A date field: rows are grouped under its month. */
   groupBy?: string;
 };
 
@@ -120,26 +73,11 @@ export type RoleDef = {
   approves: boolean;
   money: boolean;
   logins: boolean;
-  /** Sees every record, or only the ones shared with them. */
-  scope: "all" | "shared";
   /** May change records at all. */
   writes: boolean;
 };
 
-export type Words = {
-  record: string;
-  records: string;
-  queue: string;
-  approve: string;
-  sendBack: string;
-  decline: string;
-  feedback: string;
-  search: string;
-  signOut: string;
-  house: string;
-  knowledge: string;
-  undo: string;
-};
+export type Words = Record<keyof typeof DEFAULT_WORDS, string>;
 
 export type Needs = {
   outward: Outward[];
@@ -155,13 +93,13 @@ export type Platform = {
   name: string;
   short: string;
   version?: string;
-  /** Where the house is: times the server and the browser both print in (default America/New_York). */
+  /** Where the house is: every time on a screen prints in it (see DEFAULT_TIME_ZONE). */
   timeZone?: string;
 };
 
 export type OsKitSettings = {
   kit: string;
-  platform: Platform;
+  platform: Platform & { timeZone: string };
   preset: string | null;
   look: Look;
   needs: Needs;

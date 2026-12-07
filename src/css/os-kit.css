@@ -931,7 +931,7 @@
 }
 .ok-kind {
   display: block;
-  font-size: 13px;
+  font-size: var(--ok-fs-floor);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;

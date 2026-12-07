@@ -1,14 +1,17 @@
 "use client";
 
 import { UnsavedContext, useUnsavedRegistry } from "@iserlabs/web-kit/desk/unsaved";
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { keyAction } from "../core/keys";
-import type { Roles } from "../core/roles";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isField, keyAction } from "../core/keys";
+import { type Act, defineRoles, type Roles } from "../core/roles";
+import { isRailHref, KNOWLEDGE_ID, QUEUE_ID } from "../settings/allowances";
 import type { IconName, OsKitSettings } from "../settings/types";
 import { type KitContext, type LinkLike, OsKitContext, PlainLink } from "./context";
+import { MAIN_ID } from "./dom";
 import { FeedbackDialog } from "./FeedbackDialog";
 import { Icon } from "./icons";
 import { lookAttrs, lookCss, scopeId } from "./look";
+import { isTablet, usePhone } from "./media";
 import { type JumpTarget, SearchJump } from "./SearchJump";
 import { useUndoHost } from "./UndoStrip";
 
@@ -17,10 +20,10 @@ export type Person = { name: string; role?: string };
 
 export type OsShellProps = {
   settings: OsKitSettings;
-  /** The screen showing now: a platform screen id, "queue" or "knowledge". */
+  /** The screen showing now: a platform screen id, or the kit's own (QUEUE_ID, KNOWLEDGE_ID). */
   current: string;
   person: Person;
-  /** The one role file. When given, screens that touch money or logins show only to roles that may. */
+  /** Only to override the roles in oskit.json (`needs.roles`), which the shell reads itself so screens and actions always agree. */
   roles?: Roles;
   houses?: House[];
   house?: string;
@@ -38,38 +41,18 @@ export type OsShellProps = {
 
 type RailItem = { id: string; label: string; href: string; group?: string; icon: IconName; count?: number; external?: boolean };
 
-const phoneQuery = "(max-width: 759px)";
-const subscribe = (cb: () => void) => {
-  if (typeof window === "undefined") return () => {};
-  const m = window.matchMedia(phoneQuery);
-  m.addEventListener("change", cb);
-  return () => m.removeEventListener("change", cb);
-};
-const usePhone = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(phoneQuery).matches,
-    () => false,
-  );
-
-const RAIL_KEY = "ok-rail-collapsed";
+/** The collapsed-menu choice is remembered per platform, so two platforms on one origin do not share it. */
+const railKey = (settings: OsKitSettings) => `ok-rail-collapsed:${scopeId(settings)}`;
 
 export function OsShell(props: OsShellProps) {
-  const {
-    settings,
-    current,
-    person,
-    roles,
-    houses = [],
-    house,
-    base = "",
-    signOutHref,
-    counts = {},
-    jump = [],
-    onFeedback,
-    children,
-  } = props;
+  const { settings, current, person, houses = [], house, base = "", signOutHref, counts = {}, jump = [], onFeedback, children } = props;
   const Link = props.Link ?? PlainLink;
+  const roles = useMemo(() => props.roles ?? defineRoles(settings.needs.roles), [props.roles, settings]);
+  const sees = useCallback(
+    (screen: { touches?: readonly ("money" | "logins")[] }) =>
+      roles.list().length === 0 ? !screen.touches?.length : roles.sees(person.role, screen),
+    [roles, person.role],
+  );
   const words = settings.needs.words;
   const parts = settings.needs.parts;
   const phone = usePhone();
@@ -81,38 +64,40 @@ export function OsShell(props: OsShellProps) {
     [props.navigate],
   );
   const unsaved = useUnsavedRegistry();
-  const { offerUndo, strip } = useUndoHost(words.undo);
+  const { offerUndo, strip } = useUndoHost(words.undo, parts.undoStrip);
   const searchRef = useRef<HTMLInputElement>(null);
   const sheetSearchRef = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDialogElement>(null);
   const [fbOpen, setFbOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   useEffect(() => {
-    if (settings.look.rail === "collapsible") setCollapsed(window.localStorage.getItem(RAIL_KEY) === "1");
-  }, [settings.look.rail]);
+    if (settings.look.rail === "collapsible") setCollapsed(window.localStorage.getItem(railKey(settings)) === "1");
+  }, [settings]);
 
   const items = useMemo<RailItem[]>(() => {
     const own: RailItem[] = settings.needs.screens
-      .filter((s) => !roles || (person.role ? roles.sees(person.role, s) : false))
+      .filter(sees)
       .map((s) => ({ id: s.id, label: s.label, href: base + s.path, group: s.group, icon: s.icon ?? "list", count: counts[s.id] }));
     const queue: RailItem[] = parts.approvalQueue
-      ? [{ id: "queue", label: words.queue, href: `${base}/queue`, icon: "queue", count: counts.queue }]
+      ? [{ id: QUEUE_ID, label: words.queue, href: `${base}/${QUEUE_ID}`, icon: "queue", count: counts[QUEUE_ID] }]
       : [];
-    const extra: RailItem[] = settings.needs.railLinks.map((l, i) => ({
-      id: `link-${i}`,
-      label: l.label,
-      href: l.href.startsWith("/") ? base + l.href : l.href,
-      group: l.group,
-      icon: l.icon ?? "document",
-      external: !l.href.startsWith("/"),
-    }));
+    const extra: RailItem[] = settings.needs.railLinks
+      .filter((l) => isRailHref(l.href))
+      .map((l, i) => ({
+        id: `link-${i}`,
+        label: l.label,
+        href: l.href.startsWith("/") ? base + l.href : l.href,
+        group: l.group,
+        icon: l.icon ?? "document",
+        external: !l.href.startsWith("/"),
+      }));
     return [...queue, ...own, ...extra];
-  }, [settings, roles, person.role, base, counts, parts.approvalQueue, words.queue]);
+  }, [settings, sees, base, counts, parts.approvalQueue, words.queue]);
 
   const targets = useMemo<JumpTarget[]>(
     () => [
       ...items.filter((i) => !i.external).map((i) => ({ label: i.label, hint: "Screen", href: i.href })),
-      { label: words.knowledge, hint: "Screen", href: `${base}/knowledge` },
+      { label: words.knowledge, hint: "Screen", href: `${base}/${KNOWLEDGE_ID}` },
       ...jump,
     ],
     [items, jump, words.knowledge, base],
@@ -126,18 +111,17 @@ export function OsShell(props: OsShellProps) {
   }, []);
   const closeSheet = useCallback(() => sheetRef.current?.close(), []);
 
+  /* The rail is hidden below the tablet width; there the search lives in the sheet. */
   const focusSearch = useCallback(() => {
-    const desk = searchRef.current;
-    if (desk && desk.offsetParent !== null) desk.focus();
-    else openSheet(true);
+    if (isTablet()) openSheet(true);
+    else searchRef.current?.focus();
   }, [openSheet]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      const inField = Boolean(t?.closest?.("input, textarea, select, [contenteditable='true']"));
       if (
-        keyAction({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, inField }) === "search" &&
+        keyAction({ key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, inField: isField(t) }) === "search" &&
         !t?.closest?.("dialog")
       ) {
         e.preventDefault();
@@ -160,16 +144,17 @@ export function OsShell(props: OsShellProps) {
     else closeSheet();
   };
 
+  const can = useCallback((act: Act) => roles.can(person.role, act), [roles, person.role]);
   const ctx = useMemo<KitContext>(
-    () => ({ settings, words, Link, offerUndo, focusSearch, phone }),
-    [settings, words, Link, offerUndo, focusSearch, phone],
+    () => ({ settings, Link, offerUndo, can, sees, base, phone }),
+    [settings, Link, offerUndo, can, sees, base, phone],
   );
   const attrs = lookAttrs(settings.look);
   const version = settings.platform.version;
   const groups = groupItems(items);
   const toggleCollapsed = () => {
     setCollapsed((c) => {
-      window.localStorage.setItem(RAIL_KEY, c ? "0" : "1");
+      window.localStorage.setItem(railKey(settings), c ? "0" : "1");
       return !c;
     });
   };
@@ -215,7 +200,12 @@ export function OsShell(props: OsShellProps) {
         </div>
       ))}
       <div className="ok-rail-foot">
-        <Link className="ok-navlink" href={`${base}/knowledge`} aria-current={current === "knowledge" ? "page" : undefined} onClick={guard}>
+        <Link
+          className="ok-navlink"
+          href={`${base}/${KNOWLEDGE_ID}`}
+          aria-current={current === KNOWLEDGE_ID ? "page" : undefined}
+          onClick={guard}
+        >
           <Icon name="book" />
           <span className="ok-navlabel">{words.knowledge}</span>
         </Link>
@@ -246,7 +236,7 @@ export function OsShell(props: OsShellProps) {
       <UnsavedContext.Provider value={unsaved}>
         <style>{lookCss(settings)}</style>
         <div className="ok-app" data-ok={scopeId(settings)} data-ok-collapsed={collapsed ? "true" : "false"} {...attrs}>
-          <a className="ok-skip" href="#ok-main">
+          <a className="ok-skip" href={`#${MAIN_ID}`}>
             Skip to the work
           </a>
           <nav className="ok-rail" aria-label={`${settings.platform.short} menu`}>
@@ -276,10 +266,11 @@ export function OsShell(props: OsShellProps) {
                 <Icon name="search" />
               </button>
             ) : null}
-            <button type="button" className="ok-iconbtn ok-feedback-top" aria-label={words.feedback} onClick={() => setFbOpen(true)}>
+            <button type="button" className="ok-iconbtn" aria-label={words.feedback} onClick={() => setFbOpen(true)}>
               <Icon name="feedback" />
             </button>
           </header>
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes a dialog natively; the click only closes it from the backdrop. */}
           <dialog
             className="ok-sheet"
             ref={sheetRef}
@@ -287,7 +278,6 @@ export function OsShell(props: OsShellProps) {
             onClick={(e) => {
               if (e.target === e.currentTarget) closeSheet();
             }}
-            onKeyDown={() => {}}
           >
             <div className="ok-sheet-in">
               <div className="ok-rail-top">
@@ -299,7 +289,7 @@ export function OsShell(props: OsShellProps) {
               {railBody("sheet")}
             </div>
           </dialog>
-          <main className="ok-main" id="ok-main" tabIndex={-1}>
+          <main className="ok-main" id={MAIN_ID} tabIndex={-1}>
             {children}
           </main>
           {strip}
@@ -339,9 +329,7 @@ function HouseSwitch({ houses, current, word, Link }: { houses: House[]; current
         <span>
           {word}: {cur?.label}
         </span>
-        <span aria-hidden="true" className="ok-caret">
-          ▾
-        </span>
+        <span aria-hidden="true">▾</span>
       </summary>
       <ul>
         {houses.map((h) => (

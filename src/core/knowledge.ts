@@ -10,12 +10,7 @@ export type Feature = {
   title: string;
   /** 2 to 8 short lines, in the words the people who use it would say. */
   knowledge: string[];
-  touches?: ("money" | "logins")[];
 };
-
-export function defineFeatures(list: Feature[]): readonly Feature[] {
-  return Object.freeze(list.map((f) => Object.freeze({ ...f })));
-}
 
 const JARGON =
   /\b(api|endpoint|payload|schema|config|toggle|boolean|null|async|webhook|cache|deploy|repo|crud|modal|json|token|backend|frontend|database)\b/i;

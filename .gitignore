@@ -4,3 +4,4 @@ demo/.next
 demo/next-env.d.ts
 *.tsbuildinfo
 .DS_Store
+demo/public/fonts

@@ -4,9 +4,21 @@ import { join } from "node:path";
 import { cleanup, render } from "@testing-library/react";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
-import { ALLOWANCES, checkSettings, defineOsKit, PRESET_NAMES, PRESETS, type PresetName, ratio, STEPS } from "../settings";
+import {
+  ALLOWANCES,
+  BREAKPOINTS,
+  checkSettings,
+  defineOsKit,
+  PRESET_NAMES,
+  PRESETS,
+  type PresetName,
+  ratio,
+  STEPS,
+  TEXT_FLOOR,
+} from "../settings";
 import type { OsKitInput } from "../settings/types";
-import { ListAndRecord, lookVars, OsShell, StateCard } from "./index";
+import { ListAndRecord, OsShell, StateCard } from "./index";
+import { lookVars } from "./look";
 
 /**
  * Every preset, and a seeded sample of combinations of every look choice, must still clear the
@@ -19,6 +31,7 @@ afterEach(cleanup);
 
 const needs: OsKitInput["needs"] = {
   outward: ["send", "pay"],
+  roles: [{ id: "jake", name: "Jake", approves: true, money: true, logins: true, writes: true }],
   screens: [
     {
       id: "happenings",
@@ -82,7 +95,7 @@ function assertBar(input: OsKitInput) {
   const ms = Number.parseInt(v["--ok-dur"] ?? "", 10);
   expect(ms).toBeGreaterThanOrEqual(150);
   expect(ms).toBeLessThanOrEqual(250);
-  expect(Number.parseFloat(v["--ok-fs-small"] ?? "0")).toBeGreaterThanOrEqual(13);
+  expect(Number.parseFloat(v["--ok-fs-small"] ?? "0")).toBeGreaterThanOrEqual(TEXT_FLOOR);
   const pal = s.look.theme === "dark" && s.look.dark ? s.look.dark : s.look.colors;
   expect(ratio(pal.focus ?? pal.accent, pal.ground)).toBeGreaterThanOrEqual(3);
   expect(ratio(pal.onAccent, pal.accent)).toBeGreaterThanOrEqual(4.5);
@@ -99,13 +112,13 @@ function assertBar(input: OsKitInput) {
     </OsShell>,
   );
   const app = container.querySelector(".ok-app") as HTMLElement;
-  expect(app.dataset.okDensity).toBe(s.look.density);
   expect(app.dataset.okMotion).toBe(s.look.motion);
   // Phone: a top bar with the menu button, and the menu in a sheet.
   expect(container.querySelector(".ok-topbar [aria-label='Menu']")).toBeTruthy();
   expect(container.querySelector("dialog.ok-sheet")).toBeTruthy();
   // Feedback on the screen, in the rail and in the top bar.
-  expect(container.querySelectorAll(".ok-feedback, .ok-feedback-top").length).toBeGreaterThanOrEqual(3);
+  const named = (b: Element) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
+  expect([...container.querySelectorAll("button")].filter((b) => named(b) === s.needs.words.feedback).length).toBeGreaterThanOrEqual(3);
   // Every control has a name a screen reader can say.
   for (const b of container.querySelectorAll("button, a")) {
     const name = (b.getAttribute("aria-label") ?? b.textContent ?? "").trim();
@@ -160,6 +173,13 @@ describe("the stylesheet holds the bar for every combination", () => {
     expect(CSS).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*{[^}]*\.ok-app \*[\s\S]*?animation: none !important;\s*transition: none !important;/,
     );
+  });
+
+  it("every @media width in the stylesheet is one of BREAKPOINTS", () => {
+    const widths = [...CSS.matchAll(/@media \(max-width: (\d+)px\)/g)].map((m) => Number(m[1]));
+    expect(widths.length).toBeGreaterThan(0);
+    for (const w of widths) expect(Object.values(BREAKPOINTS)).toContain(w);
+    for (const w of Object.values(BREAKPOINTS)) expect(widths).toContain(w);
   });
 
   it("the phone layout opens the record over the list, and the top bar replaces the rail", () => {

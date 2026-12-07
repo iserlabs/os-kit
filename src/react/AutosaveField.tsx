@@ -2,14 +2,16 @@
 
 import { useUnsavedWork } from "@iserlabs/web-kit/desk/unsaved";
 import { useEffect, useId, useRef, useState } from "react";
-import { createDebouncer, createSaveTracker, SAVE_DELAY_MS } from "../core/timing";
-import type { createKnownVersions, SaveResult } from "../core/versions";
+import { createDebouncer, createSaveTracker } from "../core/timing";
+import { createKnownVersions, type SaveResult } from "../core/versions";
+import { SAVE_DELAY_MS } from "../settings/allowances";
 import type { Field } from "../settings/types";
 import { useOsKit } from "./context";
-import { timeNow } from "./format";
+import { EDIT_ATTR } from "./dom";
+import { formatClock } from "./format";
 import { StateCard } from "./StateCard";
 
-type Row = { id: string } & Record<string, unknown>;
+export type Row = { id: string } & Record<string, unknown>;
 export type SaveFn<R extends Row = Row> = (id: string, patch: Partial<R>, against: number) => Promise<SaveResult<R>>;
 /** What a save met, held by the list so it is still shown after the person left and came back. */
 export type SaveProblem =
@@ -18,16 +20,17 @@ export type SaveProblem =
 type Status = { kind: "idle" } | { kind: "saving" } | { kind: "saved"; at: string };
 
 /**
- * One long text field that saves itself: 0.8 seconds after typing stops, against the version this
+ * One long text field that saves itself shortly after typing stops, against the version this
  * screen last saw. A save made against an older version is refused by the store; the field then
  * shows theirs, keeps yours, and offers one step: put mine back. After a save, Undo puts back the
- * words as they were before this round of typing.
+ * words as they were before this round of typing. Used alone it keeps its own versions and shows
+ * a failed save itself; inside ListAndRecord the list supplies both (`known`, `problem`).
  */
 export function AutosaveField<R extends Row>({
   row,
   field,
   save,
-  known,
+  known: givenKnown,
   readOnly,
   problem = null,
   clearProblem = () => {},
@@ -35,7 +38,7 @@ export function AutosaveField<R extends Row>({
   row: R;
   field: Field;
   save?: SaveFn<R>;
-  known: ReturnType<typeof createKnownVersions>;
+  known?: ReturnType<typeof createKnownVersions>;
   readOnly: boolean;
   problem?: SaveProblem | null;
   clearProblem?: () => void;
@@ -47,7 +50,10 @@ export function AutosaveField<R extends Row>({
   const latest = useRef(value);
   const tracker = useRef(createSaveTracker(initial));
   const { setDirty } = useUnsavedWork(`${row.id}:${field.key}`);
-  const { offerUndo } = useOsKit();
+  const { offerUndo, settings } = useOsKit();
+  const timeZone = settings.platform.timeZone;
+  const known = useRef(givenKnown ?? createKnownVersions({})).current;
+  const [failed, setFailed] = useState<string | null>(null);
   /* The words as they stood before this round of typing: what Undo puts back. */
   const before = useRef(initial);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -55,14 +61,26 @@ export function AutosaveField<R extends Row>({
   const send = async (text: string, offer = true) => {
     if (!save || !tracker.current.begin(text)) return;
     setStatus({ kind: "saving" });
-    const res = await save(row.id, { [field.key]: text } as Partial<R>, known.get(row.id));
+    setFailed(null);
+    let res: SaveResult<R>;
+    try {
+      res = await save(row.id, { [field.key]: text } as Partial<R>, known.get(row.id));
+    } catch (e) {
+      res = { ok: false, reason: "refused", message: e instanceof Error ? e.message : "the save did not reach the server" };
+    }
     tracker.current.finish(text, res.ok);
+    if (res.ok) known.raise({ [row.id]: res.version });
+    else if (res.reason === "stale") {
+      known.markStale();
+      known.adopt({ [row.id]: res.version });
+    }
     if (!res.ok) {
       setStatus({ kind: "idle" });
+      setFailed(res.reason === "stale" ? "someone else saved first" : res.message);
       return;
     }
     setDirty(tracker.current.unsaved(latest.current));
-    setStatus({ kind: "saved", at: timeNow() });
+    setStatus({ kind: "saved", at: formatClock(new Date(), timeZone) });
     const was = before.current;
     if (offer && was !== text) {
       offerUndo({
@@ -112,9 +130,9 @@ export function AutosaveField<R extends Row>({
   }, []);
 
   const label = field.label;
-  const at = stale ? new Date(stale.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+  const at = stale ? formatClock(stale.at, timeZone) : "";
   return (
-    <div className="ok-field ok-field-long">
+    <div className="ok-field">
       {stale ? (
         <StateCard
           kind="stale"
@@ -148,12 +166,13 @@ export function AutosaveField<R extends Row>({
         className="ok-input ok-textarea"
         value={value}
         readOnly={readOnly || !save}
-        data-ok-edit=""
+        {...{ [EDIT_ATTR]: "" }}
         onChange={(e) => {
           latest.current = e.target.value;
           setValue(e.target.value);
           setDirty(true);
           if (problem?.kind === "failed") clearProblem();
+          setFailed(null);
           debounce.current?.schedule();
         }}
         onFocus={() => {
@@ -179,7 +198,15 @@ export function AutosaveField<R extends Row>({
             </button>
           </span>
         ) : null}
-        {status.kind === "idle" && !problem ? (
+        {failed && !problem ? (
+          <span className="ok-danger">
+            Not saved: {failed}. Your words are still here.{" "}
+            <button type="button" className="ok-btn ok-btn-quiet" onClick={() => void send(latest.current)}>
+              Try again
+            </button>
+          </span>
+        ) : null}
+        {status.kind === "idle" && !problem && !failed ? (
           <span className="ok-muted">{readOnly || !save ? "Read only" : "Saves by itself as you type"}</span>
         ) : null}
       </p>

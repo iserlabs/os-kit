@@ -1,4 +1,4 @@
-import { defineOsKit, type OsKitInput, type OsKitSettings } from "@iserlabs/os-kit/settings";
+import { defineOsKit, KNOWLEDGE_ID, type OsKitInput, type OsKitSettings, QUEUE_ID } from "@iserlabs/os-kit/settings";
 import n90 from "../looks/90n/oskit.json";
 import backOffice from "../looks/back-office/oskit.json";
 import bodhicitta from "../looks/bodhicitta/oskit.json";
@@ -41,12 +41,12 @@ export const LOOKS: Record<LookId, DemoLook> = {
 
 export const LOOK_IDS = Object.keys(LOOKS) as LookId[];
 export const isLook = (x: string): x is LookId => (LOOK_IDS as string[]).includes(x);
-export const SCREENS = ["happenings", "states", "queue", "knowledge"] as const;
-export type ScreenId = (typeof SCREENS)[number];
-export const isScreen = (x: string): x is ScreenId => (SCREENS as readonly string[]).includes(x);
+/** Every screen a look has: its own (from oskit.json) and the kit's two. */
+export const isScreen = (look: LookId, x: string): boolean =>
+  x === QUEUE_ID || x === KNOWLEDGE_ID || LOOKS[look].settings.needs.screens.some((s) => s.id === x);
 
-export function screenLabel(look: DemoLook, screen: ScreenId): string {
-  if (screen === "queue") return look.settings.needs.words.queue;
-  if (screen === "knowledge") return look.settings.needs.words.knowledge;
+export function screenLabel(look: DemoLook, screen: string): string {
+  if (screen === QUEUE_ID) return look.settings.needs.words.queue;
+  if (screen === KNOWLEDGE_ID) return look.settings.needs.words.knowledge;
   return look.settings.needs.screens.find((s) => s.id === screen)?.label ?? screen;
 }

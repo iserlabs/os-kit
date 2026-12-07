@@ -1,6 +1,6 @@
 {
   "name": "@iserlabs/os-kit",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "license": "MIT",
@@ -13,11 +13,11 @@
     "os-kit": "./bin/os-kit.mjs"
   },
   "exports": {
-    ".": "./src/index.ts",
     "./settings": "./src/settings/index.ts",
     "./core": "./src/core/index.ts",
     "./react": "./src/react/index.ts",
     "./testing": "./src/testing/index.ts",
+    "./register": "./bin/register.mjs",
     "./os-kit.css": "./src/css/os-kit.css",
     "./fonts/*": "./fonts/*"
   },
@@ -31,7 +31,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "check:demo": "node bin/os-kit.mjs check demo/looks/90n && node bin/os-kit.mjs check demo/looks/bodhicitta && node bin/os-kit.mjs check demo/looks/back-office"
+    "check:demo": "node bin/os-kit.mjs fonts demo/public && node bin/os-kit.mjs check demo/looks/90n && node bin/os-kit.mjs check demo/looks/bodhicitta && node bin/os-kit.mjs check demo/looks/back-office"
   },
   "peerDependencies": {
     "react": ">=19.0.0",

@@ -7,7 +7,7 @@ type Props = { params: Promise<{ look: string; screen: string }>; searchParams: 
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { look, screen } = await params;
-  if (!isLook(look) || !isScreen(screen)) return {};
+  if (!isLook(look) || !isScreen(look, screen)) return {};
   const l = LOOKS[look];
   return {
     title: `${screenLabel(l, screen)} · ${l.settings.platform.short}`,
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params, searchParams }: Props) {
   const { look, screen } = await params;
-  if (!isLook(look) || !isScreen(screen)) notFound();
+  if (!isLook(look) || !isScreen(look, screen)) notFound();
   const sp = await searchParams;
   const one = (k: string) => {
     const v = sp[k];
@@ -28,7 +28,6 @@ export default async function Page({ params, searchParams }: Props) {
       look={look}
       screen={screen}
       record={one("record")}
-      view={one("view")}
       state={one("state")}
       list={one("list")}
       house={one("house")}
