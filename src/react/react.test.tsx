@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WaitingItem } from "../core/approval";
 import { defineRoles } from "../core/roles";
 import { createVersionedStore } from "../core/versions";
-import { defineOsKit } from "../settings";
-import { ListAndRecord, OsShell, QueueScreen, StateCard, type StateKind } from "./index";
+import { defineOsKit, type OsKitInput } from "../settings";
+import { AutosaveField, ListAndRecord, OsShell, QueueScreen, StateCard, type StateKind } from "./index";
 
-const settings = defineOsKit({
+const settingsInput: OsKitInput = {
   platform: { name: "Test Desk", short: "Test", version: "1.0.0" },
   needs: {
     outward: ["send"],
@@ -28,6 +28,7 @@ const settings = defineOsKit({
         kind: "type",
         subtitle: ["start"],
         view: "cards",
+        views: ["cards", "table"],
         groupBy: "start",
         fields: [
           { key: "title", label: "Title", kind: "text" },
@@ -39,7 +40,8 @@ const settings = defineOsKit({
       },
     },
   },
-});
+};
+const settings = defineOsKit(settingsInput);
 
 const rows = Array.from({ length: 9 }, (_, i) => ({
   id: `p${i + 1}`,
@@ -50,11 +52,16 @@ const rows = Array.from({ length: 9 }, (_, i) => ({
   summary: `Summary ${i + 1}`,
 }));
 
-const shell = (children: React.ReactNode, current = "happenings") => (
+const roles = defineRoles([
+  { id: "jake", name: "Jake", approves: true, money: true, logins: true, writes: true },
+  { id: "team", name: "Team", approves: false, money: false, logins: false, writes: true },
+]);
+const shell = (children: React.ReactNode, current = "happenings", role = "jake") => (
   <OsShell
     settings={settings}
     current={current}
-    person={{ name: "Arabela" }}
+    roles={roles}
+    person={{ name: "Arabela", role }}
     houses={[{ id: "n", label: "90 North" }]}
     house="n"
     signOutHref="/signout"
@@ -256,7 +263,7 @@ describe("the code pass: waits, failures and races", () => {
   it("a second Yes never cuts the first one's six seconds short", () => {
     vi.useFakeTimers();
     const decide = vi.fn();
-    render(shell(<QueueScreen items={[item, second]} canApprove approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
+    render(shell(<QueueScreen items={[item, second]} approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
     fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
     act(() => vi.advanceTimersByTime(3000));
     fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
@@ -271,7 +278,7 @@ describe("the code pass: waits, failures and races", () => {
   it("a Yes whose decide fails comes back to the list and says it did not go through", async () => {
     vi.useFakeTimers();
     const decide = vi.fn().mockRejectedValue(new Error("The card company said no."));
-    render(shell(<QueueScreen items={[item]} canApprove approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
+    render(shell(<QueueScreen items={[item]} approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
     fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
     await act(async () => {
       vi.advanceTimersByTime(6000);
@@ -282,7 +289,7 @@ describe("the code pass: waits, failures and races", () => {
 
   it("leaving the page while a Yes waits asks first", () => {
     vi.useFakeTimers();
-    render(shell(<QueueScreen items={[item]} canApprove approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));
+    render(shell(<QueueScreen items={[item]} approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));
     fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
     const e = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(e);
@@ -341,7 +348,6 @@ describe("the code pass: waits, failures and races", () => {
   });
 
   it("a person with no role sees no screens in the menu", () => {
-    const roles = defineRoles([{ id: "jake", name: "Jake", approves: true, money: true, logins: true, writes: true }]);
     render(
       <OsShell
         settings={settings}
@@ -384,7 +390,7 @@ describe("approval queue screen: Yes waits behind Undo, then decides", () => {
   it("nothing is decided until the six seconds pass", () => {
     vi.useFakeTimers();
     const decide = vi.fn();
-    render(shell(<QueueScreen items={[item]} canApprove approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
+    render(shell(<QueueScreen items={[item]} approver="Jake" decide={decide} initialOpen="w1" />, "queue"));
     expect(screen.getByText("Gardance is on Sunday.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
     expect(decide).not.toHaveBeenCalled();
@@ -394,14 +400,100 @@ describe("approval queue screen: Yes waits behind Undo, then decides", () => {
   it("a decided request leaves the list and the next one opens", () => {
     vi.useFakeTimers();
     const second = { ...item, id: "w2", what: "RSVP confirmations", preview: "See you Thursday." };
-    render(shell(<QueueScreen items={[item, second]} canApprove approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));
+    render(shell(<QueueScreen items={[item, second]} approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));
     fireEvent.click(screen.getByRole("button", { name: "Yes, send it" }));
     expect(screen.getByText("See you Thursday.")).toBeTruthy();
     expect(screen.getByText("1 of 1")).toBeTruthy();
   });
   it("someone who cannot approve sees who can, and no Yes", () => {
-    render(shell(<QueueScreen items={[item]} canApprove={false} approver="Jake" decide={() => {}} initialOpen="w1" />, "queue"));
+    render(shell(<QueueScreen items={[item]} approver="Jake" decide={() => {}} initialOpen="w1" />, "queue", "team"));
     expect(screen.getByText("Waiting for Jake")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Yes, send it" })).toBeNull();
+  });
+});
+
+describe("the kit's own rules, kept honest", () => {
+  const program = rows[2] as (typeof rows)[number];
+  const field = { key: "summary", label: "Summary", kind: "longtext" as const };
+
+  it("a link field never becomes a script address", () => {
+    const linkSettings = defineOsKit({
+      platform: { name: "Test Desk", short: "Test" },
+      needs: {
+        screens: [{ id: "links", label: "Links", path: "/links", recordType: "site", knowledge: ["One line.", "Two lines."] }],
+        recordTypes: {
+          site: {
+            one: "site",
+            many: "sites",
+            title: "name",
+            view: "cards",
+            fields: [
+              { key: "name", label: "Name", kind: "text" },
+              { key: "url", label: "Address", kind: "link" },
+            ],
+          },
+        },
+      },
+    });
+    render(
+      <OsShell settings={linkSettings} current="links" person={{ name: "A" }} signOutHref="/out" onFeedback={() => {}}>
+        <ListAndRecord screen="links" recordType="site" rows={[{ id: "a", name: "A", url: "javascript:alert(1)" }]} initialOpen="a" />
+      </OsShell>,
+    );
+    expect(screen.getByText("javascript:alert(1)").closest("a")).toBeNull();
+  });
+
+  it("AutosaveField used alone says a failed save did not go through and offers another try", async () => {
+    vi.useFakeTimers();
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("the server is away"))
+      .mockResolvedValue({ ok: true, version: 2, value: program, at: "x" });
+    render(shell(<AutosaveField row={program} field={field} save={save} readOnly={false} />));
+    fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "Mine" } });
+    await act(async () => {
+      vi.advanceTimersByTime(900);
+    });
+    expect(screen.getByText(/Not saved: the server is away/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await act(async () => {});
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(/Saved at/)).toBeTruthy();
+  });
+
+  it("Saved at prints in the platform's time zone", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-06T19:10:00.000Z") });
+    const zoned = defineOsKit({ platform: { name: "Test Desk", short: "Test", timeZone: "Asia/Tokyo" } });
+    const save = vi.fn().mockResolvedValue({ ok: true, version: 2, value: program, at: "x" });
+    render(
+      <OsShell settings={zoned} current="x" person={{ name: "A" }} signOutHref="/out" onFeedback={() => {}}>
+        <AutosaveField row={program} field={field} save={save} readOnly={false} />
+      </OsShell>,
+    );
+    fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "Mine" } });
+    await act(async () => {
+      vi.advanceTimersByTime(900);
+    });
+    expect(screen.getByText("Saved at 4:10 AM")).toBeTruthy();
+  });
+
+  it("switching the Undo strip off applies a change at once and shows no strip", () => {
+    const off = defineOsKit({ ...settingsInput, needs: { ...settingsInput.needs, parts: { undoStrip: false } } });
+    const onArchive = vi.fn();
+    render(
+      <OsShell settings={off} current="happenings" person={{ name: "A" }} signOutHref="/out" onFeedback={() => {}}>
+        <ListAndRecord screen="happenings" recordType="program" rows={rows} initialOpen="p3" onArchive={onArchive} />
+      </OsShell>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Archive this program" }));
+    expect(onArchive).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(document.querySelector(".ok-undo")).toBeNull();
+  });
+
+  it("the list reads the view back from the address", () => {
+    window.history.replaceState(null, "", "/happenings?view=table");
+    render(shell(<ListAndRecord screen="happenings" recordType="program" rows={rows} />));
+    expect(document.querySelector("table.ok-table")).toBeTruthy();
   });
 });

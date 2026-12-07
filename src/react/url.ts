@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { RECORD_PARAM, recordFromSearch, searchWithRecord } from "../core/record";
+import { recordFromSearch, searchWithRecord } from "../core/record";
 
 /**
  * The open record lives in the URL (`?record=`), so a link to it works, Back closes it, and the
@@ -30,9 +30,8 @@ export function useRecordInUrl(initial: string | null): [string | null, (id: str
   return [id, open];
 }
 
-/** A list setting kept in the URL beside the record (the view, a filter), so a shared link shows the same list. */
+/** A list setting kept in the URL beside the record (the view), so a shared link shows the same list. */
 export function setParam(name: string, value: string | null) {
-  if (name === RECORD_PARAM) throw new Error("use useRecordInUrl for the record");
   const p = new URLSearchParams(window.location.search);
   if (value) p.set(name, value);
   else p.delete(name);

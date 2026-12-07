@@ -1,7 +1,8 @@
 "use client";
 
 import { type AnchorHTMLAttributes, type ComponentType, createContext, type ReactNode, useContext } from "react";
-import type { OsKitSettings, Words } from "../settings/types";
+import type { Act } from "../core/roles";
+import type { OsKitSettings } from "../settings/types";
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; children?: ReactNode };
 /** The platform's link (Next.js Link, or a plain anchor). */
@@ -14,7 +15,7 @@ export type UndoOffer = {
   sentence: string;
   /** Puts it back. */
   undo: () => void | Promise<void>;
-  /** Runs when the six seconds end without an Undo (for a change that waits, such as a Yes in the queue). */
+  /** Runs when the Undo window ends without an Undo (for a change that waits, such as a Yes in the queue). */
   commit?: () => void | Promise<void>;
   /** Puts the screen back when the commit fails; the strip then says it did not go through. */
   restore?: () => void;
@@ -24,10 +25,13 @@ export type UndoOffer = {
 
 export type KitContext = {
   settings: OsKitSettings;
-  words: Words;
   Link: LinkLike;
+  /** Offers Undo for a change, or makes the change at once when the platform switched the Undo strip off. */
   offerUndo: (o: UndoOffer) => void;
-  focusSearch: () => void;
+  /** Whether the person using the screen may do this (decided by the one role file). */
+  can: (act: Act) => boolean;
+  /** Prefix of every screen path; the kit's own screens are at `${base}/queue` and `${base}/knowledge`. */
+  base: string;
   /** True on a phone, where the record opens over the list. */
   phone: boolean;
 };

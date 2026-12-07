@@ -27,13 +27,12 @@ const flag = (name) => {
 const positional = (n) => argv.filter((a, i) => !a.startsWith("--") && !argv[i - 1]?.startsWith("--"))[n];
 const say = (s) => console.log(s);
 
+/** The platform's public folder: the nearest `public` going up from the folder, as far as the package root (the first folder with a package.json). */
 function findPublic(dir) {
-  let d = resolve(dir);
-  for (let i = 0; i < 4; i++) {
+  for (let d = resolve(dir); ; d = dirname(d)) {
     if (existsSync(join(d, "public"))) return join(d, "public");
-    d = dirname(d);
+    if (existsSync(join(d, "package.json")) || dirname(d) === d) return null;
   }
-  return null;
 }
 
 function check(dir) {

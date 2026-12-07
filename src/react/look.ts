@@ -1,6 +1,8 @@
-import { easings, exitMs, toCss } from "@iserlabs/web-kit/motion/tokens";
-import { DENSITY, ICON_STROKE, MOTION, RADIUS, TAP_MIN, TYPE_RATIO } from "../settings/allowances";
-import type { Look, OsKitSettings, Palette } from "../settings/types";
+import { easings, toCss } from "@iserlabs/web-kit/motion/tokens";
+import { DENSITY, ICON_STROKE, MOTION, RADIUS, TAP_MIN, TEXT_FLOOR, TYPE_RATIO } from "../settings/allowances";
+import { palettesShown } from "../settings/check";
+import { cssVar, type Palette, resolvePalette } from "../settings/palette";
+import type { Look, OsKitSettings } from "../settings/types";
 
 /**
  * The look as CSS: every choice becomes a variable or a data attribute on the app root, and the
@@ -8,15 +10,10 @@ import type { Look, OsKitSettings, Palette } from "../settings/types";
  * combination without a browser.
  */
 
-const kebab = (k: string) => k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 const px = (n: number) => `${Math.round(n * 100) / 100}px`;
 
-export function paletteVars(p: Palette): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(p)) if (typeof v === "string") out[`--ok-${kebab(k)}`] = v;
-  out["--ok-focus"] = p.focus ?? p.accent;
-  return out;
-}
+export const paletteVars = (p: Palette): Record<string, string> =>
+  Object.fromEntries(Object.entries(resolvePalette(p)).map(([k, v]) => [cssVar(k), v]));
 
 /** Font sizes on the type scale, never under the 13px text floor. */
 export function typeSizes(look: Look) {
@@ -24,7 +21,7 @@ export function typeSizes(look: Look) {
   const base = DENSITY[look.density].base;
   const step = (n: number) => base * r ** n;
   return {
-    small: Math.max(13, step(-1)),
+    small: Math.max(TEXT_FLOOR, step(-1)),
     base,
     lead: step(1),
     h3: step(2),
@@ -44,6 +41,7 @@ export function lookVars(look: Look): Record<string, string> {
     "--ok-text": face(look.fonts.text),
     "--ok-display-weight": String(look.fonts.display.weight),
     "--ok-text-weight": String(look.fonts.text.weight),
+    "--ok-fs-floor": px(TEXT_FLOOR),
     "--ok-fs-small": px(t.small),
     "--ok-fs": px(t.base),
     "--ok-fs-lead": px(t.lead),
@@ -58,11 +56,9 @@ export function lookVars(look: Look): Record<string, string> {
     "--ok-r-in": px(rIn),
     "--ok-r-out": px(rOut),
     "--ok-dur": `${m.ms}ms`,
-    "--ok-dur-exit": `${exitMs(m.ms)}ms`,
     "--ok-rise": px(m.rise),
     "--ok-scale": String(m.scale),
     "--ok-ease-out": toCss(easings.out),
-    "--ok-ease-in": toCss(easings.in),
     "--ok-icon-stroke": String(ICON_STROKE[look.icons]),
     "--ok-record": `${look.recordPanel}%`,
   };
@@ -70,12 +66,9 @@ export function lookVars(look: Look): Record<string, string> {
 
 export function lookAttrs(look: Look): Record<string, string> {
   return {
-    "data-ok-density": look.density,
-    "data-ok-radius": look.radius,
     "data-ok-surfaces": look.surfaces,
     "data-ok-accent": look.accent,
     "data-ok-motion": look.motion,
-    "data-ok-theme": look.theme,
     "data-ok-rail": look.rail,
   };
 }
@@ -100,11 +93,11 @@ export function lookCss(s: OsKitSettings): string {
         `@font-face{font-family:"${f.family}";src:url("${f.src}") format("woff2");font-weight:${f.weight};font-style:${f.style ?? "normal"};font-display:swap}`,
     )
     .join("\n");
-  const base = lookVars(look);
-  const light = look.theme === "dark" && look.dark ? paletteVars(look.dark) : paletteVars(look.colors);
+  const [first, dark] = palettesShown(look);
   const scheme = look.theme === "dark" ? "dark" : "light";
-  let css = `${faces}\n${block(sel, { ...base, ...light, "color-scheme": scheme })}`;
-  if (look.theme === "both" && look.dark)
-    css += `\n@media (prefers-color-scheme: dark){${block(sel, { ...paletteVars(look.dark), "color-scheme": "dark" })}}`;
+  const page = paletteVars(first?.palette ?? look.colors);
+  let css = `${faces}\n${block(sel, { ...lookVars(look), ...page, "color-scheme": scheme })}`;
+  if (look.theme === "both" && dark)
+    css += `\n@media (prefers-color-scheme: dark){${block(sel, { ...paletteVars(dark.palette), "color-scheme": "dark" })}}`;
   return css;
 }

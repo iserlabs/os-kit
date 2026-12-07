@@ -9,14 +9,15 @@ type Entry = { n: number; offer: UndoOffer; win: ReturnType<typeof createUndoWin
 type Notice = { sentence: string };
 
 /**
- * The six-second Undo strip for deletes, moves and anything that waits (a Yes in the queue).
- * Every change keeps its own six seconds: a second change never cuts the first one short. The
- * strip shows the newest; Undo takes back the newest. While the pointer or focus is on the strip,
- * every clock waits, then each gets a fresh six seconds (the Bodhicitta planner's undo-strip
- * behavior). A commit that fails puts the change back and says so until it is closed. Leaving the
- * page while a change still waits asks first.
+ * The Undo strip for deletes, moves and anything that waits (a Yes in the queue). Every change
+ * keeps its own window: a second change never cuts the first one short. The strip shows the
+ * newest; Undo takes back the newest. While the pointer or focus is on the strip, every clock
+ * waits, then each gets a fresh window (the Bodhicitta planner's undo-strip behavior). A commit
+ * that fails puts the change back and says so until it is closed. Leaving the page while a change
+ * still waits asks first. When the platform switched the strip off (`enabled` false), every offer
+ * is committed at once and nothing is shown.
  */
-export function useUndoHost(undoWord: string) {
+export function useUndoHost(undoWord: string, enabled: boolean) {
   const entries = useRef<Entry[]>([]);
   const [shown, setShown] = useState<{ sentence: string; waiting: number } | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -52,6 +53,7 @@ export function useUndoHost(undoWord: string) {
 
   const offerUndo = useCallback(
     (offer: UndoOffer) => {
+      if (!enabled) return void run(offer);
       if (offer.key) {
         const same = entries.current.find((x) => x.offer.key === offer.key);
         if (same) {
@@ -68,7 +70,7 @@ export function useUndoHost(undoWord: string) {
       win.start();
       sync();
     },
-    [run, sync, take],
+    [enabled, run, sync, take],
   );
 
   const undo = useCallback(() => {
@@ -85,7 +87,7 @@ export function useUndoHost(undoWord: string) {
     for (const e of entries.current) e.win.release();
   }, []);
 
-  /* Unmount (the screen goes away inside the app): what was waiting goes ahead, as promised. */
+  /* Unmount (the screen goes away inside the app): what was waiting goes ahead. */
   useEffect(
     () => () => {
       const left = entries.current.splice(0);
@@ -109,7 +111,7 @@ export function useUndoHost(undoWord: string) {
     return () => window.removeEventListener("beforeunload", onLeave);
   }, [waiting]);
 
-  const strip = (
+  const strip = enabled ? (
     <div className="ok-undo" data-open={shown || notice ? "true" : "false"}>
       <div aria-live="polite">
         {shown ? (
@@ -135,6 +137,6 @@ export function useUndoHost(undoWord: string) {
         ) : null}
       </div>
     </div>
-  );
-  return { offerUndo, strip, open: shown !== null };
+  ) : null;
+  return { offerUndo, strip };
 }

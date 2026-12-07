@@ -3,10 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 4410",
-    "build": "next build",
+    "fonts": "node ../bin/os-kit.mjs fonts public",
+    "dev": "pnpm fonts && next dev -p 4410",
+    "build": "pnpm fonts && next build",
     "start": "next start -p 4410",
-    "check": "node ../bin/os-kit.mjs check looks/90n && node ../bin/os-kit.mjs check looks/bodhicitta && node ../bin/os-kit.mjs check looks/back-office"
+    "check": "pnpm fonts && node ../bin/os-kit.mjs check looks/90n && node ../bin/os-kit.mjs check looks/bodhicitta && node ../bin/os-kit.mjs check looks/back-office"
   },
   "dependencies": {
     "@iserlabs/os-kit": "workspace:*",

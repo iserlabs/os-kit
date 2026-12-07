@@ -13,7 +13,6 @@
     "os-kit": "./bin/os-kit.mjs"
   },
   "exports": {
-    ".": "./src/index.ts",
     "./settings": "./src/settings/index.ts",
     "./core": "./src/core/index.ts",
     "./react": "./src/react/index.ts",
@@ -32,7 +31,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
-    "check:demo": "node bin/os-kit.mjs check demo/looks/90n && node bin/os-kit.mjs check demo/looks/bodhicitta && node bin/os-kit.mjs check demo/looks/back-office"
+    "check:demo": "node bin/os-kit.mjs fonts demo/public && node bin/os-kit.mjs check demo/looks/90n && node bin/os-kit.mjs check demo/looks/bodhicitta && node bin/os-kit.mjs check demo/looks/back-office"
   },
   "peerDependencies": {
     "react": ">=19.0.0",
