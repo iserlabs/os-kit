@@ -1,22 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { UNDO_MS } from "../settings/allowances";
-import {
-  createApprovalQueue,
-  createDebouncer,
-  createKnownVersions,
-  createSaveTracker,
-  createUndoWindow,
-  createVersionedStore,
-  defineFeatures,
-  defineRoles,
-  keyAction,
-  knowledgeProblems,
-  memoryQueueStore,
-  position,
-  recordFromSearch,
-  searchWithRecord,
-  stepId,
-} from "./index";
+import { createApprovalQueue, memoryQueueStore } from "./approval";
+import { keyAction, keyWords } from "./keys";
+import { knowledgeProblems } from "./knowledge";
+import { position, recordFromSearch, searchWithRecord, stepId } from "./record";
+import { defineRoles } from "./roles";
+import { createDebouncer, createSaveTracker, createUndoWindow } from "./timing";
+import { createKnownVersions, createVersionedStore } from "./versions";
 
 const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
 
@@ -51,6 +41,11 @@ describe("keys: j/k and arrows move, / searches, a letter never steals a field",
     expect(k("k", { metaKey: true })).toBe("search");
     expect(k("Escape")).toBe("close");
     expect(k("e")).toBe("edit");
+  });
+  it("says each shortcut in words from the same table the keys come from", () => {
+    expect(keyWords("next")).toBe("j or the down arrow");
+    expect(keyWords("prev")).toBe("k or the up arrow");
+    expect(keyWords("search")).toBe("/ or Command K");
   });
   it("ignores letters while typing, but Escape and Cmd-K still work", () => {
     expect(k("j", { inField: true })).toBeNull();
@@ -276,11 +271,11 @@ describe("approval queue: every send and every payment waits for a tap, any size
 
 describe("knowledge: every feature registers one plain-words page", () => {
   it("names each feature that has none, or one too thin to help", () => {
-    const features = defineFeatures([
+    const features = [
       { id: "happenings", title: "Happenings", knowledge: ["Each row is one program.", "Tap a row to open it."] },
       { id: "rooms", title: "Rooms", knowledge: [] },
       { id: "doors", title: "Doors" } as never,
-    ]);
+    ];
     const p = knowledgeProblems(features);
     expect(p.join("\n")).toMatch(/rooms/);
     expect(p.join("\n")).toMatch(/doors/);
