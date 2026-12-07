@@ -113,3 +113,24 @@ Special cases left, each with why:
 - Settings still uses `export *`: its files are the one public list.
 
 Checks: 103 tests, typecheck 0 errors, lint clean, `check:demo` pass. Screenshots (30 each, 390 and 1440, three looks) differ only by 5 to 30 pixels in five 1440 shots, the caret and textarea noise seen between two runs of the same build. The snapshot diff shows only: the density wording, 17 named color tokens (the focus ring), the roles limit text, the preset table now printed as markdown, the copied-fonts line, and 24 more tests.
+
+## Fresh review follow-up (2026-12-06)
+
+Each item has a test; the files are in the commits after `8959030`.
+
+| # | Problem | What was done |
+|---|---|---|
+| 1 | With no `roles` prop, money and logins screens showed to everyone while every action was refused | The shell builds roles from `needs.roles` itself; the `roles` prop only overrides. With no roles declared at all, screens that touch money or logins stay hidden. The demo no longer builds roles. |
+| 2 | A payment could be seen and approved by a role without money | `decide` refuses any decision on a payment unless the role has money; `waiting(person)` and `needsAttention(person)` leave payments out for such a role, and the queue screen does too. |
+| 3 | Items stuck in "sending" or "failed" were invisible | `needsAttention()` lists them; the queue screen shows them under "Needs a look" with their status in plain words and no Yes. They are never sent again by themselves. |
+| 4 | A failed "failed" write lost the delivery error | The thrown error carries both messages, and the delivery error as its `cause`. |
+| 5 | Default ids could collide across instances | `crypto.randomUUID()`. |
+| 6 | A field used alone never advanced its version | `send()` raises the known version (and adopts the real one after a clash); the list's wrapper uses the version passed in, never lower than the newest it knows. |
+| 7 | Knowledge listed screens a person may not see | Filtered with the same `sees` the menu uses (now on the context). |
+| 8 | Unmount ran waiting commits silently | Chosen: cancel the window and put it back; the decision is not made. A waiting Yes stays waiting in the queue, an Archive puts its row back. Nothing moves money without its six seconds, and the list still shows what was not decided. The other choice (run on next mount) would have needed storage that outlives the page and could pay later, unseen. |
+| 9 | No or Send back on an item no longer waiting did nothing visible | `decide` already returned the real status; the screen now says "it was no longer waiting: it is sent" (or that a Yes did not go out and is under Needs a look). The platform's `decide` must return what the queue returned. |
+| 10 | Queue help said Yes, Not like this, No | Built from `needs.words`. |
+| 11 | Browser code imported the validator for `palettesShown` | Moved into `palette.ts`. |
+| 12 | Rail links of any scheme could be rendered | The shell drops any link that is not `/path` or `https://`; `defineOsKit` throws on one, and `os-kit check` names it first. A `//host` link is refused too. |
+
+Not changed: the queue's own menu entry and its count still show to every role (a role that cannot approve may read what is waiting); the count comes from the platform, which should ask `waiting(person)`.
