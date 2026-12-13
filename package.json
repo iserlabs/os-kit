@@ -38,7 +38,7 @@
     "react-dom": ">=19.0.0"
   },
   "dependencies": {
-    "@iserlabs/web-kit": "github:iserlabs/web-kit#d63afb3277670555ce7a5ba28ac25232b27fb74f",
+    "@iserlabs/web-kit": "github:iserlabs/web-kit#snapshot-d63afb32",
     "culori": "^4.0.2",
     "@types/culori": "^4.0.1"
   },
