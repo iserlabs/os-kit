@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@iserlabs/web-kit':
-        specifier: github:iserlabs/web-kit#d63afb3277670555ce7a5ba28ac25232b27fb74f
-        version: https://codeload.github.com/iserlabs/web-kit/tar.gz/d63afb3277670555ce7a5ba28ac25232b27fb74f(next@16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: github:iserlabs/web-kit#snapshot-d63afb32
+        version: https://codeload.github.com/iserlabs/web-kit/tar.gz/164865350d592c12acf3914e72464159b3cfa160(next@16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/culori':
         specifier: ^4.0.1
         version: 4.0.1
@@ -340,8 +340,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@iserlabs/web-kit@https://codeload.github.com/iserlabs/web-kit/tar.gz/d63afb3277670555ce7a5ba28ac25232b27fb74f':
-    resolution: {tarball: https://codeload.github.com/iserlabs/web-kit/tar.gz/d63afb3277670555ce7a5ba28ac25232b27fb74f}
+  '@iserlabs/web-kit@https://codeload.github.com/iserlabs/web-kit/tar.gz/164865350d592c12acf3914e72464159b3cfa160':
+    resolution: {tarball: https://codeload.github.com/iserlabs/web-kit/tar.gz/164865350d592c12acf3914e72464159b3cfa160}
     version: 0.20.0-alpenglow.7
     engines: {node: '>=20'}
     hasBin: true
@@ -1464,7 +1464,7 @@ snapshots:
   '@img/sharp-win32-x64@0.35.6':
     optional: true
 
-  '@iserlabs/web-kit@https://codeload.github.com/iserlabs/web-kit/tar.gz/d63afb3277670555ce7a5ba28ac25232b27fb74f(next@16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@iserlabs/web-kit@https://codeload.github.com/iserlabs/web-kit/tar.gz/164865350d592c12acf3914e72464159b3cfa160(next@16.4.6(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       clsx: 2.1.1
       culori: 4.0.2
